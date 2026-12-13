@@ -1,0 +1,71 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.venv*/
+.pytest_cache/
+
+# ---- 构建产物 / Build output ----
+out/
+/out.*/
+dist/
+build/
+pgo/
+*.obj
+*.o
+*.lib
+*.exp
+*.pdb
+*.ilk
+*.exe
+*.dll
+!port/dlss_bridge/*.dll
+
+# ---- 生成物 / Generated ----
+*.spv
+/*.spv
+gpu/shim/bbport_gnm_table.inc
+port/gpu/shim/bbport_gnm_table.inc
+vkd3d-proton.cache
+perf.data
+*.kate-swp
+
+# ---- 游戏文件与本地数据，绝不提交 / never commit ----
+orig/
+user/
+logs/
+/dlc/
+/backups/
+/launcher.ini
+bbport.ini
+mods.json
+patches.json
+/CUSA01022*/
+/CUSA13795*/
+*.pkg
+*.mp4
+*.png
+last_run.log
+Q60.patch.rej
+*.orig
+*.rej
+
+# ---- 个人日志与存档 / personal logs, saves, routes ----
+/data/
+/docs/savedata_route/
+/docs/route*.txt
+/docs/route_run.log
+/logs/
+/message*.txt
+/*.zip
+/docs/ISSUE_ACTION_PLAN_*.md
+
+# ---- 编辑器 / 系统 ----
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini

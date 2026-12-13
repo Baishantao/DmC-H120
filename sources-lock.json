@@ -1,0 +1,53 @@
+{
+  "bloodborne-runtime.zip": {
+    "commit": "c61d264e0e7032cd095adca56985223af973410e",
+    "sha256": "672960383582cac33366f65f0b14580f2e48f7ffb102a5486ec01b895d993e4f",
+    "root": "bloodborne-runtime-HEAD/"
+  },
+  "bloodborne_pc.zip": {
+    "commit": "0fc2921c45f8ff3900f6bfa43a299e9a4f532af4",
+    "sha256": "2505b7224f766171b49f392583988bac54663bd551902e3109e0314156155cf6",
+    "root": "bloodborne_pc-HEAD/"
+  },
+  "DmC-PC.zip": {
+    "commit": "d055b0fde7b625d2242e71bb0871ea11f388f4d7",
+    "sha256": "f4f247e2725fc55befb160ad076e27807e829234f999d29b37b82cdc48f4e8bb",
+    "root": "DmC-PC-HEAD/"
+  },
+  "FSR-Vulkan-dep.zip": {
+    "commit": "c64f093404125e960813f95f1996c14780f0dd69",
+    "sha256": "16d8f4aad0ee9e948b34044a9921a12465615c6d2059211655fc8c5f8fbffeb8",
+    "root": "UniversalScalers-Vulkan-c64f093404125e960813f95f1996c14780f0dd69/",
+    "path": "gpu/third_party/fsr-vulkan"
+  },
+  "imgui-dep.zip": {
+    "commit": "f1cc2ae15e53a861a874c3034aae6798fde194ab",
+    "sha256": "008e1f3398e1c6e4d317ae4a05d2dec597bd360f4f3717b1d96e9edb66dba34f",
+    "root": "imgui-f1cc2ae15e53a861a874c3034aae6798fde194ab/",
+    "path": "gpu/third_party/imgui"
+  },
+  "LibAtrac9-dep.zip": {
+    "commit": "efca2e3af35562a09a9bb6deed90e45b4b824dc4",
+    "sha256": "b01de49e0949dceae6e620134aa78a6c2a29eab96bf930d2c48417d0d4c87aaa",
+    "root": "LibAtrac9-efca2e3af35562a09a9bb6deed90e45b4b824dc4/",
+    "path": "third_party/LibAtrac9"
+  },
+  "magic_enum-dep.zip": {
+    "commit": "e046b69a3736d314fad813e159b1c192eaef92cd",
+    "sha256": "d4cd98392691c7a8bfbbf1ea4175df4cff14088ab0ad28979957b29cbb43b384",
+    "root": "magic_enum-e046b69a3736d314fad813e159b1c192eaef92cd/",
+    "path": "gpu/third_party/magic_enum"
+  },
+  "miniz-dep.zip": {
+    "commit": "2948eebafc5b9f1c69bebed80333e403a09bd62d",
+    "sha256": "54bad9eba9afae13a118370c6d19806ffa043566e33da9f2e9d5d8618ff1ce40",
+    "root": "miniz-2948eebafc5b9f1c69bebed80333e403a09bd62d/",
+    "path": "gpu/third_party/miniz"
+  },
+  "xbyak-dep.zip": {
+    "commit": "cd6bad3cad2e07a3e277c23d2b1f065320024717",
+    "sha256": "d23c72220ca816b37da299f56a0f39febbeced26d23ea2c930fe33170e6fd5c5",
+    "root": "xbyak-cd6bad3cad2e07a3e277c23d2b1f065320024717/",
+    "path": "gpu/third_party/xbyak"
+  }
+}

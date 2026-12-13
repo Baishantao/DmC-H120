@@ -1,0 +1,1101 @@
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.h
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.h
+@@ -53,6 +53,8 @@
+     [[nodiscard]] VideoCore::BufferCache& GetBufferCache() noexcept {
+         return buffer_cache;
+     }
++
++    SceneTargets& DmcSceneTargets() noexcept { return *scene_targets; }
+ 
+     [[nodiscard]] TemporalUpscaler& GetUpscaler() noexcept {
+         return *upscaler;
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_scene_resolution.h
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_scene_resolution.h
+@@ -24,6 +24,7 @@
+     using Lookup = std::function<VideoCore::Image*(VideoCore::ImageId, u64)>;
+     SceneTargets(const Instance&, Scheduler&, Runtime&, Lookup);
+     ~SceneTargets();
++    bool DmcCopyHdr(VideoCore::ImageId, VideoCore::ImageId);
+     bool SetSize(SceneResolution::Size);
+     SceneResolution::Size Size() const { return size; }
+     bool Reduced() const { return size != SceneResolution::Size{}; }
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_pipeline_cache.cpp
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_pipeline_cache.cpp
+@@ -1,6 +1,11 @@
++#include "quality.h"
+ // SPDX-FileCopyrightText: Copyright 2024-2026 shadPS4 Emulator Project
+ // SPDX-License-Identifier: GPL-2.0-or-later
+-
++// Modified 2026-12-13: DmC S3 local pipeline cache and timing.
++
++#include <cstdio>
++#include <fstream>
++#include <filesystem>
+ #include <atomic>
+ #include <chrono>
+ #include <condition_variable>
+@@ -36,6 +41,136 @@
+ #include "bbport_settings.h"
+ 
+ namespace Vulkan {
++namespace {
++using S3Clock = std::chrono::steady_clock;
++void S3Event(const char* kind, u64 key, S3Clock::time_point start, bool flush=false) {
++    static FILE* out = []() -> FILE* {
++        const char* p = std::getenv("DMC_S3_TIMES");
++        FILE* f = p ? std::fopen(p, "wb") : nullptr;
++        if (f) std::fputs("end_unix_us,type,id,elapsed_us\n", f);
++        return f;
++    }();
++    if (!out) return;
++    using namespace std::chrono;
++    const auto us = duration_cast<microseconds>(S3Clock::now()-start).count();
++    const auto end = duration_cast<microseconds>(system_clock::now().time_since_epoch()).count();
++    std::fprintf(out,"%lld,%s,%llu,%lld\n",(long long)end,kind,
++                 (unsigned long long)key,(long long)us);
++    std::fflush(out);
++}
++constexpr size_t S3Limit = 128u << 20;
++u64 S3Checksum(const std::vector<u8>& data) {
++    u64 h = 14695981039346656037ull;
++    for (u8 b : data) h = (h ^ b) * 1099511628211ull;
++    return h;
++}
++std::vector<u8> S3Read(const char* path, const vk::PhysicalDeviceProperties& props) {
++    if (!path) return {};
++    std::ifstream in(path,std::ios::binary | std::ios::ate);
++    if (!in) return {};
++    const std::streamoff size = in.tellg();
++    if (size <= 32+12 || size > S3Limit+12) return {};
++    in.seekg(0);
++    u32 driver{};
++    u64 checksum{};
++    in.read(reinterpret_cast<char*>(&driver),4);
++    in.read(reinterpret_cast<char*>(&checksum),8);
++    if (!in || driver != props.driverVersion) return {};
++    std::vector<u8> data(size-12);
++    in.read(reinterpret_cast<char*>(data.data()),data.size());
++    u32 h[4]{};
++    std::memcpy(h,data.data(),16);
++    if (!in || h[0]!=32 || h[1]!=1 || h[2]!=props.vendorID || h[3]!=props.deviceID ||
++        std::memcmp(data.data()+16,props.pipelineCacheUUID.data(),16) ||
++        checksum!=S3Checksum(data)) return {};
++    return data;
++}
++void S3Save(const char* path, vk::Device device, vk::PipelineCache cache, u32 driver) {
++    const auto start = S3Clock::now();
++    size_t size=0;
++    if (device.getPipelineCacheData(cache,&size,nullptr)!=vk::Result::eSuccess || size>S3Limit) {
++        S3Event("snapshot_unavailable",size,start,true);
++        return;
++    }
++    if (size<=32) {
++        S3Event("header_only",size,start,true);
++        return;
++    }
++    std::vector<u8> data(size);
++    if (device.getPipelineCacheData(cache,&size,data.data())!=vk::Result::eSuccess || size<=32) {
++        S3Event("snapshot_failed",size,start,true);
++        return;
++    }
++    data.resize(size);
++    const u64 checksum=S3Checksum(data);
++    const std::string tmp=std::string(path)+".tmp";
++    std::ofstream stream(tmp,std::ios::binary|std::ios::trunc);
++    stream.write(reinterpret_cast<const char*>(&driver),4);
++    stream.write(reinterpret_cast<const char*>(&checksum),8);
++    stream.write(reinterpret_cast<const char*>(data.data()),size);
++    stream.close();
++    std::error_code ec;
++    if (stream) std::filesystem::rename(tmp,path,ec);
++    S3Event(stream && !ec ? "snapshot_saved" : "snapshot_failed",size,start,true);
++}
++
++// This runtime owns one renderer. Use the default internally synchronized cache.
++// Save off the render thread after creation has quieted down. A failed snapshot
++// leaves the last valid file intact. No dependence on guest exit callbacks.
++class S3Writer {
++    std::mutex lock;
++    std::condition_variable wake;
++    std::thread thread;
++    bool stop=false;
++    unsigned pending=0;
++    S3Clock::time_point last{};
++public:
++    void start(const char* path, vk::Device device, vk::PipelineCache cache, u32 driver) {
++        if (!path || thread.joinable()) return;
++        stop=false;
++        pending=0;
++        thread=std::thread([this,path=std::string(path),device,cache,driver] {
++            std::unique_lock guard(lock);
++            while (!stop) {
++                wake.wait(guard,[this]{return stop || pending;});
++                if (stop) break;
++                if (wake.wait_until(guard,last+std::chrono::seconds(8))!=std::cv_status::timeout)
++                    continue;
++                if (stop || S3Clock::now()-last<std::chrono::seconds(8)) continue;
++                pending=0;
++                guard.unlock();
++                try {
++                    S3Save(path.c_str(),device,cache,driver);
++                } catch (...) {
++                    S3Event("snapshot_exception",0,S3Clock::now(),true);
++                }
++                guard.lock();
++            }
++        });
++    }
++    void dirty() {
++        std::lock_guard guard(lock);
++        last=S3Clock::now();
++        ++pending;
++        wake.notify_one();
++    }
++    void close() {
++        if (!thread.joinable()) return;
++        {
++            std::lock_guard guard(lock);
++            stop=true;
++            wake.notify_one();
++        }
++        thread.join();
++    }
++    ~S3Writer() { close(); }
++};
++S3Writer& S3Background() {
++    static S3Writer* worker=new S3Writer;
++    return *worker;
++}
++} // namespace
++
+ 
+ using Shader::HwStage;
+ using Shader::Output;
+@@ -403,12 +538,33 @@
+         .needs_clip_distance_emulation = instance.GetDriverID() == vk::DriverId::eNvidiaProprietary,
+         .supports_shader_stencil_export = instance_.IsShaderStencilExportSupported(),
+     };
+-    WarmUp();
+-
+-    auto [cache_result, cache] = instance.GetDevice().createPipelineCacheUnique({});
++    const auto begin = S3Clock::now();
++    const char* path = std::getenv("DMC_S3_VKCACHE");
++    const auto props = instance.GetPhysicalDevice().getProperties();
++    auto initial = S3Read(path, props);
++    vk::PipelineCacheCreateInfo ci{};
++    ci.initialDataSize = initial.size();
++    ci.pInitialData = initial.empty() ? nullptr : initial.data();
++    auto [cache_result, cache] = instance.GetDevice().createPipelineCacheUnique(ci);
++    if (cache_result != vk::Result::eSuccess && !initial.empty()) {
++        initial.clear();
++        auto retry = instance.GetDevice().createPipelineCacheUnique({});
++        cache_result = retry.result;
++        cache = std::move(retry.value);
++    }
+     ASSERT_MSG(cache_result == vk::Result::eSuccess, "Failed to create pipeline cache: {}",
+                vk::to_string(cache_result));
+-    pipeline_cache = std::move(cache);
++    if (path) pipeline_cache = std::move(cache);
++    S3Event(path ? "driver_input_bytes" : "driver_disabled",initial.size(),begin,true);
++    const auto warm = S3Clock::now();
++    WarmUp();
++    if (!path) pipeline_cache = std::move(cache);
++    S3Event("warmup_pipelines",graphics_pipelines.size()+compute_pipelines.size(),warm,true);
++    if (path && (!graphics_pipelines.empty() || !compute_pipelines.empty())) {
++        S3Save(path,instance.GetDevice(),*pipeline_cache,props.driverVersion);
++    }
++    if (std::getenv("DMC_S3_WARM_ONLY")) std::_Exit(0);
++    if (path) S3Background().start(path,instance.GetDevice(),*pipeline_cache,props.driverVersion);
+ }
+ 
+ struct PipelineCache::PendingPipeline {
+@@ -420,7 +576,7 @@
+     std::array<vk::ShaderModule, MaxShaderStages> modules{};
+ };
+ 
+-PipelineCache::~PipelineCache() = default;
++PipelineCache::~PipelineCache() { S3Background().close(); }
+ 
+ // bbport: shader/pipeline compile time on the GPU thread, reported by BB_FRAME_STATS.
+ std::atomic<u64> g_bb_compile_ns;
+@@ -594,6 +750,7 @@
+     if (is_new) {
+         const auto pipeline_hash = std::hash<GraphicsPipelineKey>{}(sel.graphics_key);
+         LOG_INFO(Render_Vulkan, "Compiling graphics pipeline {:#x}", pipeline_hash);
++        const auto s3start = S3Clock::now();
+         CompileTimer timer;
+ 
+         GraphicsPipeline::SerializationSupport sdata{};
+@@ -601,6 +758,8 @@
+             instance, scheduler, desc_heap, profile, sel.graphics_key, *pipeline_cache, sel.infos,
+             sel.runtime_infos, sel.fetch_shader, sel.modules, sdata, false);
+ 
++        S3Event("graphics",pipeline_hash,s3start);
++        S3Background().dirty();
+         RegisterPipelineData(sel.graphics_key, pipeline_hash, sdata);
+         ++num_new_pipelines;
+ 
+@@ -698,12 +857,15 @@
+     if (is_new) {
+         const auto pipeline_hash = std::hash<ComputePipelineKey>{}(compute_key);
+         LOG_INFO(Render_Vulkan, "Compiling compute pipeline {:#x}", pipeline_hash);
++        const auto s3start = S3Clock::now();
+         CompileTimer timer;
+ 
+         ComputePipeline::SerializationSupport sdata{};
+         it.value() = std::make_unique<ComputePipeline>(instance, scheduler, desc_heap, profile,
+                                                        *pipeline_cache, compute_key, *sel.infos[0],
+                                                        sel.modules[0], sdata, false);
++        S3Event("compute",pipeline_hash,s3start);
++        S3Background().dirty();
+         RegisterPipelineData(compute_key, sdata);
+         ++num_new_pipelines;
+ 
+@@ -1051,8 +1213,11 @@
+         std::fflush(stdout);
+         module_profile.needs_manual_interpolation = false;
+     }
++    const auto s3start = S3Clock::now();
+     const auto ir_program = Shader::TranslateProgram(code, pools, info, runtime_info, module_profile);
+     auto spv = Shader::Backend::SPIRV::EmitSPIRV(module_profile, runtime_info, ir_program, binding);
++    S3Event("translate",info.pgm_hash,s3start);
++    const auto s3module = S3Clock::now();
+     DumpShader(spv, info.pgm_hash, info.hw_stage, perm_idx, "spv");
+ 
+     vk::ShaderModule module;
+@@ -1063,9 +1228,14 @@
+         LOG_INFO(Loader, "Loaded patch for {} shader {:#x}", info.hw_stage, info.pgm_hash);
+         module = CompileSPV(*patch, instance.GetDevice());
+     } else {
+-        module = CompileSPV(spv, instance.GetDevice());
+-    }
+-
++        if (info.pgm_hash == 0xfe854eb672c32cd9ULL) {
++            auto local = spv;
++            DmcQuality::Apply(info.pgm_hash,local);
++            module = CompileSPV(local,instance.GetDevice());
++        } else module = CompileSPV(spv, instance.GetDevice());
++    }
++
++    S3Event("module",info.pgm_hash,s3module);
+     RegisterShaderBinary(std::move(spv), info.pgm_hash, perm_idx);
+ 
+     const auto name = GetShaderName(info.hw_stage, info.pgm_hash, perm_idx);
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_pipeline_serialization.cpp
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_pipeline_serialization.cpp
+@@ -1,5 +1,7 @@
++#include "quality.h"
+ // SPDX-FileCopyrightText: Copyright 2025-2026 shadPS4 Emulator Project
+ // SPDX-License-Identifier: GPL-2.0-or-later
++// Modified 2026-12-13: DmC S3 local pipeline cache and timing.
+ 
+ #include <unordered_set>
+ #include "common/serdes.h"
+@@ -290,6 +292,7 @@
+     // at the exact position rather than append
+ 
+     vk::ShaderModule module{};
++    DmcQuality::Apply(program->info.pgm_hash,spv);
+     // bbport: a module the driver rejects is a damaged entry (WarmUp rebuilds the cache), not a
+     // fatal error as in CompileSPV.
+     const auto compile = [&] {
+@@ -380,6 +383,10 @@
+     Storage::DataBase::Instance().ForEachBlob(
+         Storage::BlobType::PipelineKey, [&](std::vector<u8>&& data) {
+             ++num_total_pipelines;
++            if (num_total_pipelines % 50 == 0 && std::getenv("DMC_S3_TIMES")) {
++                std::fprintf(stderr,"S3 checked %u pipeline keys\n",num_total_pipelines);
++                std::fflush(stderr);
++            }
+             // bbport: a damaged entry (cut short by a crash or a power loss, or rejected by the
+             // driver) used to stop the game at every start until the cache was deleted by hand
+             // (issues #28, #38, #39). It is counted here and the cache is rebuilt below.
+@@ -446,6 +453,11 @@
+         return;
+     }
+ 
++    if (std::getenv("DMC_S3_TIMES")) {
++        std::fprintf(stderr,"S3 preload total=%u ready=%u damaged=%u\n",
++                     num_total_pipelines,num_pipelines,num_damaged);
++        std::fflush(stderr);
++    }
+     LOG_INFO(Render, "Preloaded {} pipelines", num_pipelines);
+     if (num_total_pipelines > num_pipelines) {
+         LOG_WARNING(Render, "{} stale pipelines were found. Consider re-generating the cache",
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.cpp
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.cpp
+@@ -1,3 +1,4 @@
++#include "quality.h"
+ // SPDX-FileCopyrightText: Copyright 2024-2026 shadPS4 Emulator Project
+ // SPDX-License-Identifier: GPL-2.0-or-later
+ 
+@@ -44,6 +45,52 @@
+ 
+ namespace Vulkan {
+ 
++bool SceneTargets::DmcCopyHdr(VideoCore::ImageId from, VideoCore::ImageId to){
++    if(!Reduced() || !from || !to || from==to) return false;
++    auto* src=lookup(from,0);
++    auto* dst=lookup(to,0);
++    if(!src || !dst || !ProxyCurrent(*src) || !Eligible(*src) || !Eligible(*dst) ||
++       src->info.size.width!=dst->info.size.width || src->info.size.height!=dst->info.size.height ||
++       src->backing->image.image_ci.format!=vk::Format::eR16G16B16A16Sfloat ||
++       dst->backing->image.image_ci.format!=vk::Format::eR16G16B16A16Sfloat ||
++       src->info.resources.levels!=1 || dst->info.resources.levels!=1 ||
++       !(src->backing->image.image_ci.usage & vk::ImageUsageFlagBits::eTransferSrc) ||
++       !(dst->backing->image.image_ci.usage & vk::ImageUsageFlagBits::eTransferDst)) return false;
++    // One full, single-layer color image. Keep its high-resolution copy current
++    // until the guest genuinely requires native CPU/compute access.
++    auto& a=Get(from);
++    auto& b=Get(to);
++    const auto dim=ProxySize(*src);
++    Transition(a,src->aspect_mask,vk::ImageLayout::eTransferSrcOptimal,
++               vk::PipelineStageFlagBits2::eCopy,vk::AccessFlagBits2::eTransferRead);
++    Transition(b,dst->aspect_mask,vk::ImageLayout::eTransferDstOptimal,
++               vk::PipelineStageFlagBits2::eCopy,vk::AccessFlagBits2::eTransferWrite);
++    scheduler.Record([srcImage=vk::Image(a.image), dstImage=vk::Image(b.image),dim](vk::CommandBuffer cmd){
++        const vk::ImageSubresourceLayers layer{vk::ImageAspectFlagBits::eColor,0,0,1};
++        const vk::ImageCopy region{layer,{},layer,{},{dim.width,dim.height,1}};
++        cmd.copyImage(srcImage,vk::ImageLayout::eTransferSrcOptimal,dstImage,vk::ImageLayout::eTransferDstOptimal,region);
++    });
++    b.state.ProxyWrite();
++    dst->flags |= VideoCore::ImageFlagBits::GpuModified;
++    dst->flags &= ~VideoCore::ImageFlagBits::Dirty;
++    if(debug) std::printf("QHD2 HDR %llx -> %llx %ux%u\n",(unsigned long long)src->info.guest_address,(unsigned long long)dst->info.guest_address,dim.width,dim.height);
++    return true;
++}
++
++// Sparse audit of the actual color views, including descriptor cache hits.
++static void DmcCheckSource(u64 shader, const VideoCore::Image& image, SceneTargets& targets, bool proxy) {
++    const bool display=shader==0x4442dfd810a57485ULL;
++    const bool composite=shader==0xfe854eb672c32cd9ULL;
++    if ((!display && !composite) || image.info.size.width!=1920 || image.info.size.height!=1080 ||
++        !image.backing || (composite && image.backing->image.image_ci.format!=vk::Format::eR16G16B16A16Sfloat)) return;
++    static thread_local int last[2]={-1,-1};
++    if (last[display]==int(proxy)) return;
++    last[display]=int(proxy);
++    const auto size=proxy ? targets.ProxySize(image) : SceneResolution::Size{1920,1080};
++    std::printf("QHD2 %s source=%ux%u %s\n",display?"display":"composite",size.width,size.height,proxy?"proxy":"guest");
++    std::fflush(stdout);
++}
++
+ static Shader::PushData MakeUserData(const AmdGpu::Regs& regs) {
+     // TODO(roamic): Add support for multiple viewports and geometry shaders when ViewportIndex
+     // is encountered and implemented in the recompiler.
+@@ -1698,6 +1745,21 @@
+     const auto [vertex_offset, instance_offset] = GetDrawOffsets(regs, vs_info, fetch_shader);
+ 
+     const vk::Pipeline handle = pipeline->Handle();
++    // DmC QHD: report actual render areas and viewport scale on indexed scene draws.
++    if (db_desc.first && regs.num_indices >= 36) {
++        static thread_local unsigned counts[5]{};
++        const auto& z = texture_cache.GetImage(db_desc.first).info.size;
++        const auto i = state.width == 2560 && state.height == 1440 ? 0 :
++                       state.width == 1920 && state.height == 1080 ? 1 :
++                       state.width == 2048 && state.height == 2048 ? 2 :
++                       state.width == 1280 && state.height == 720 ? 3 : 4;
++        if (++counts[i] <= 3 || counts[i] % 100000 == 0) {
++            std::printf("QHD draw depth=%ux%u area=%ux%u scale=%.3fx%.3f indices=%u mrt=%x count=%u\n",
++                        z.width,z.height,state.width,state.height,target_scale[0],target_scale[1],
++                        u32(regs.num_indices),u32(pipeline->GetGraphicsKey().mrt_mask),counts[i]);
++            std::fflush(stdout);
++        }
++    }
+     // DmC isolated comparison. Preserve all bindings and the depth passes.
+     // Only suppress the observed 36-index projection draw pair while F7 is held.
+     static const bool ab = std::getenv("DMC_SHADOW_AB") != nullptr;
+@@ -2656,6 +2718,8 @@
+     // Perform image copy
+     VideoCore::Image& src_image = desc0.is_written ? image1 : image0;
+     VideoCore::Image& dst_image = desc0.is_written ? image0 : image1;
++    if(scene_targets->DmcCopyHdr(desc0.is_written ? image1_id : image0_id,
++                                  desc0.is_written ? image0_id : image1_id)) return true;
+     runtime.CopyColorAndDepth(&src_image, &dst_image);
+     return true;
+ }
+@@ -3031,8 +3095,12 @@
+             mip_fallback_mode == Shader::MipStorageFallbackMode::DynamicIndex
+                 ? static_cast<u32>(tsharp.last_level - tsharp.base_level + 1)
+                 : 1u;
++        // DmC display AA uses normalized UVs with constant gather offsets.
++        // Its SPIR-V has no pixel-index loads, storage writes or FragCoord.
++        const bool dmc_display = last_draw_display && stage.sw_stage == Shader::SwStage::Fragment &&
++             stage.pgm_hash == 0x4442dfd810a57485ULL && stage.images.size()==1;
+         const bool proxy_candidate = sample_proxies && num_bindings == 1 &&
+-                                     !image_desc.needs_native && !image_desc.is_written &&
++                                     (!image_desc.needs_native || dmc_display) && !image_desc.is_written &&
+                                      mip_fallback_mode == Shader::MipStorageFallbackMode::None;
+ 
+         auto& desc_entry =
+@@ -3149,6 +3217,7 @@
+                 !(upscaler->Enabled() && upscaler->RedirectsSampled(image_id))) {
+                 if (const auto proxy = scene_targets->SampleProxy(image, desc.view_info)) {
+                     image.usage.texture = 1u;
++                    DmcCheckSource(stage.pgm_hash,image,*scene_targets,true);
+                     image_infos.emplace_back(VK_NULL_HANDLE, proxy->view, proxy->layout);
+                     if (set_ok && binding_index < resolved.size()) {
+                         resolved[binding_index] = {image_id, proxy->view, image.backing,
+@@ -3206,6 +3275,7 @@
+                     set_ok = false;
+                 }
+             }
++            DmcCheckSource(stage.pgm_hash,image,*scene_targets,false);
+             image_infos.emplace_back(VK_NULL_HANDLE, view, layout);
+             if (set_ok && binding_index < resolved.size()) {
+                 resolved[binding_index] = {image_id, *image_view.image_view, image.backing,
+@@ -3404,6 +3474,7 @@
+         image.binding.is_bound = 1u;
+         bound_images.emplace_back(entry.id);
+         image.usage.texture = 1u;
++        DmcCheckSource(stage.pgm_hash,image,*scene_targets,entry.proxy);
+         if (entry.proxy) {
+             image_infos.emplace_back(VK_NULL_HANDLE, entry.view,
+                                      scene_targets->PrepareSample(image, entry.range.base.level));
+@@ -3499,7 +3570,8 @@
+         const int n = env ? std::atoi(env) : 5;
+         return n >= 1 && n <= 8 ? n : 5;
+     }();
+-    if (std::popcount(key.mrt_mask & 0x7f) >= gbuffer_mrt && db_desc.first &&
++    // DmC may start with a depth-only prepass before the first color attachment.
++    if ((key.mrt_mask == 0 || std::popcount(key.mrt_mask & 0x7f) >= gbuffer_mrt) && db_desc.first &&
+         scene_targets->EligibleScene(texture_cache.GetImage(db_desc.first))) scene_started = true;
+     // BB_SCENE_DEBUG frame: why a multi-target pass does or does not start the scene.
+     static int start_checks_left = 0; // >0: also log the first multi-target passes of a run
+@@ -3528,7 +3600,7 @@
+     }
+     // A proxy attachment cannot represent MSAA or a feedback loop that reads the
+     // same image through the guest's native descriptor during this draw.
+-    bool reduced = scene_started && upscaler->RasterScaling() && key.num_samples == 1;
++    bool reduced = (scene_started || last_draw_display) && upscaler->RasterScaling() && key.num_samples == 1;
+     // BB_SCENE_DEBUG=<file>: once the file exists, why the passes of one frame keep the
+     // native size (see NoteFrameStart).
+     const bool debug_pass = scene_debug_frame && scene_started;
+@@ -3546,10 +3618,17 @@
+                                     ? u32(cb_descs.size())
+                                     : u32(std::bit_width(key.mrt_mask));
+     // All attachments of a reduced pass share one proxy size (scene or half resolution).
++    // Fragment coordinates use a 1920-wide reference even for 960-wide targets.
++    auto pass_scale_basis = scene_targets->Size();
+     std::optional<SceneResolution::Size> pass_size;
+     const auto same_size = [&](const VideoCore::Image& image, u32 level) {
+         const auto proxy = scene_targets->ProxySize(image, level);
+-        if (!pass_size) pass_size = proxy;
++        if (!pass_size) {
++            pass_size = proxy;
++            if (DmcQuality::Mode("balanced") && image.info.size.width == 960 && image.info.size.height == 540 &&
++                pass_scale_basis == SceneResolution::Size{3840,2160})
++                pass_scale_basis = SceneResolution::Size{5120,2880};
++        }
+         return *pass_size == proxy;
+     };
+     for (u32 cb = 0; cb < num_attachments; ++cb) {
+@@ -3583,7 +3662,7 @@
+         }
+         std::printf("Scene pass: reduced %d %s\n", reduced, why.c_str());
+     }
+-    push_data.scene_size = reduced ? SceneResolution::Pack(scene_targets->Size()) : 0;
++    push_data.scene_size = reduced ? SceneResolution::Pack(pass_scale_basis) : 0;
+     if (BbStats::enabled) {
+         BbStats::reduced_draws.fetch_add(reduced, std::memory_order_relaxed);
+         BbStats::scene_draws.fetch_add(scene_started, std::memory_order_relaxed);
+@@ -3805,7 +3884,7 @@
+ 
+     if (reduced) {
+         // Half-resolution passes keep the scene's factor (proxy / native = scene / 1920).
+-        const auto size = scene_targets->Size();
++        const auto size = pass_scale_basis;
+         const auto proxy = pass_size.value_or(size);
+         state.width = proxy.width;
+         state.height = proxy.height;
+@@ -4106,21 +4185,37 @@
+     };
+     const bool enable_offset = !regs.window_scissor.window_offset_disable;
+ 
++    // Modified 2026-12-13: DmC DE M2E. The 1080p screen rectangle persists
++    // across the switch to the 2K depth-only shadow atlas. Use the actual
++    // attachment bounds before intersecting window, generic and tile scissors.
++    auto screen = regs.screen_scissor;
++    if (db_desc.first && !cb_descs[0].first && regs.depth_control.depth_write_enable &&
++        !regs.depth_control.stencil_enable && regs.mode_control.vport_scissor_enable &&
++        screen.top_left_x == 0 && screen.top_left_y == 0 &&
++        screen.bottom_right_x == 1920 && screen.bottom_right_y == 1080) {
++        const auto& info = db_desc.second.info;
++        static const bool fix = std::getenv("DMC_M2E_ATLAS") != nullptr;
++        if (fix && info.pixel_format == vk::Format::eD32Sfloat &&
++            info.size.width == 2048 && info.size.height == 2048) {
++            screen.bottom_right_x = info.size.width;
++            screen.bottom_right_y = info.size.height;
++        }
++    }
+     AmdGpu::Scissor scsr{};
+     scsr.top_left_x = combined_scissor_value_tl(
+-        regs.screen_scissor.top_left_x, s16(regs.window_scissor.top_left_x),
++        screen.top_left_x, s16(regs.window_scissor.top_left_x),
+         s16(regs.generic_scissor.top_left_x),
+         enable_offset ? regs.window_offset.window_x_offset : 0);
+     scsr.top_left_y = combined_scissor_value_tl(
+-        regs.screen_scissor.top_left_y, s16(regs.window_scissor.top_left_y),
++        screen.top_left_y, s16(regs.window_scissor.top_left_y),
+         s16(regs.generic_scissor.top_left_y),
+         enable_offset ? regs.window_offset.window_y_offset : 0);
+     scsr.bottom_right_x = combined_scissor_value_br(
+-        regs.screen_scissor.bottom_right_x, regs.window_scissor.bottom_right_x,
++        screen.bottom_right_x, regs.window_scissor.bottom_right_x,
+         regs.generic_scissor.bottom_right_x,
+         enable_offset ? regs.window_offset.window_x_offset : 0);
+     scsr.bottom_right_y = combined_scissor_value_br(
+-        regs.screen_scissor.bottom_right_y, regs.window_scissor.bottom_right_y,
++        screen.bottom_right_y, regs.window_scissor.bottom_right_y,
+         regs.generic_scissor.bottom_right_y,
+         enable_offset ? regs.window_offset.window_y_offset : 0);
+ 
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_scene_resolution.cpp
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_scene_resolution.cpp
+@@ -1,3 +1,4 @@
++#include "quality.h"
+ // SPDX-License-Identifier: GPL-2.0-or-later
+ #include "video_core/renderer_vulkan/vk_scene_resolution.h"
+ #include "video_core/renderer_vulkan/vk_instance.h"
+@@ -111,6 +112,8 @@
+ }
+ SceneResolution::Size SceneTargets::ProxySize(const VideoCore::Image& image, u32 level) const {
+     const u32 div = std::max(1u, SizeDivisor(image.info, size));
++    if (DmcQuality::Mode("balanced") && div == 2 && size.width == 3840 && size.height == 2160)
++        return {std::max(1u, 2560u >> level), std::max(1u, 1440u >> level)};
+     return {std::max(1u, size.width / div >> level), std::max(1u, size.height / div >> level)};
+ }
+ bool SceneTargets::SetSize(SceneResolution::Size next) {
+@@ -122,8 +125,8 @@
+     ++generation;
+     recent = {};
+     size = next;
+-    std::printf("Scene resolution: raster %ux%u, half-resolution targets %ux%u, UI 1920x1080 "
+-                "(live)\n", size.width, size.height, size.width / 2, size.height / 2);
++    std::printf("Scene resolution: raster %ux%u, effect targets %ux%u, UI 1920x1080 "
++                "(live)\n", size.width, size.height, DmcQuality::Mode("balanced") && size.width == 3840 && size.height == 2160 ? 2560u : size.width / 2, DmcQuality::Mode("balanced") && size.width == 3840 && size.height == 2160 ? 1440u : size.height / 2);
+     return true;
+ }
+ void SceneTargets::ResolveAll() {
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_presenter.cpp
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_presenter.cpp
+@@ -13,10 +13,12 @@
+ #include "video_core/renderdoc.h"
+ #include "video_core/renderer_vulkan/vk_platform.h"
+ #include "bbport_overlay.h"
++#include "bbport_settings.h"
+ #include "bbport_timeline.h"
+ #include "video_core/renderer_vulkan/vk_temporal_upscaler.h"
+ #include "video_core/renderer_vulkan/vk_presenter.h"
+ #include "video_core/renderer_vulkan/vk_rasterizer.h"
++#include "video_core/renderer_vulkan/vk_scene_resolution.h"
+ #include "video_core/texture_cache/image.h"
+ 
+ #include <algorithm>
+@@ -41,6 +43,51 @@
+ #ifdef MemoryBarrier
+ #undef MemoryBarrier // bbport: winnt.h macro (through fmt), clashes with vk::MemoryBarrier
+ #endif
++
++#include <vk_mem_alloc.h>
++namespace Vulkan {
++static void P1Sample(const Instance& instance,Scheduler& scheduler,vk::CommandBuffer cmd,
++                     vk::Image im,u32 w,u32 h) {
++    static auto path=std::getenv("DMC_P1_DIR");
++    if(!path || !std::getenv("DMC_Q60_DELTA"))return;
++    static uint64_t seq=0;
++    const uint64_t id=++seq;
++    if(w!=2560 || h!=1440)return;
++    constexpr u32 rows=6,bytes=2560*4*rows;
++    VkBufferCreateInfo ci{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,nullptr,0,bytes,VK_BUFFER_USAGE_TRANSFER_DST_BIT};
++    VmaAllocationCreateInfo ac{};
++    ac.flags=VMA_ALLOCATION_CREATE_MAPPED_BIT | VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT;
++    ac.usage=VMA_MEMORY_USAGE_AUTO_PREFER_HOST;
++    auto alloc=instance.GetAllocator();
++    VkBuffer buf{};VmaAllocation mem{};VmaAllocationInfo info{};
++    if(vmaCreateBuffer(alloc,&ci,&ac,&buf,&mem,&info)!=VK_SUCCESS)return;
++    std::array<vk::BufferImageCopy,rows> regions{};
++    for(u32 j=0;j<rows;j++){
++        regions[j]=vk::BufferImageCopy{.bufferOffset=vk::DeviceSize(j*w*4),
++            .imageSubresource={vk::ImageAspectFlagBits::eColor,0,0,1},
++            .imageOffset={0,int(h*(j+1)/7),0},.imageExtent={w,1,1}};
++    }
++    cmd.copyImageToBuffer(im,vk::ImageLayout::eTransferSrcOptimal,buf,regions);
++    scheduler.DeferPriorityOperation([=]{
++        static FILE* f=std::fopen((std::string(path)+"/delta.csv").c_str(),"w");
++        static std::array<unsigned char,bytes> prev{};
++        vmaInvalidateAllocation(alloc,mem,0,VK_WHOLE_SIZE);
++        auto* p=static_cast<unsigned char*>(info.pMappedData);
++        unsigned changed=0,large=0,sum=0;
++        for(u32 i=0;i<bytes;i+=4){
++            int diff=std::abs(int(p[i])-prev[i])+std::abs(int(p[i+1])-prev[i+1])+std::abs(int(p[i+2])-prev[i+2]);
++            changed+=diff!=0;large+=diff>=15;sum+=diff;
++        }
++        std::memcpy(prev.data(),p,bytes);
++        if(f){
++            if(id==1)std::fputs("id,changed,strong,abs_sum\n",f);
++            std::fprintf(f,"%llu,%u,%u,%u\n",id,changed,large,sum);
++            if(id%60==0)std::fflush(f);
++        }
++        vmaDestroyBuffer(alloc,buf,mem);
++    });
++}
++}
+ 
+ namespace Vulkan {
+ 
+@@ -382,20 +429,34 @@
+         });
+     } else {
+         auto& image = texture_cache.GetImage(image_id);
+-        image_view = *image.FindView(view_info).image_view;
+-        image_size = vk::Extent2D{image.info.size.width, image.info.size.height};
+-        // bbport: BB_PRESENT_DUMP_TRIGGER for the game's own display buffer too.
+-        if (auto& upscaler = rasterizer->GetUpscaler(); upscaler.PresentDumpDue()) {
+-            runtime.Transit(&image, vk::ImageLayout::eGeneral, vk::PipelineStageFlagBits2::eTransfer,
+-                            vk::AccessFlagBits2::eTransferRead);
++        // DmC: present the current full-resolution display pass without a 1080p resolve.
++        auto& targets = rasterizer->DmcSceneTargets();
++        if (auto proxy = targets.SampleProxy(image, view_info)) {
++            const auto size = targets.ProxySize(image);
++            image_view = proxy->view;
++            image_size = vk::Extent2D{size.width, size.height};
++        } else {
++            image_view = *image.FindView(view_info).image_view;
++            image_size = vk::Extent2D{image.info.size.width, image.info.size.height};
++            // bbport: BB_PRESENT_DUMP_TRIGGER for the game's own display buffer too.
++            if (auto& upscaler = rasterizer->GetUpscaler(); upscaler.PresentDumpDue()) {
++                runtime.Transit(&image, vk::ImageLayout::eGeneral, vk::PipelineStageFlagBits2::eTransfer,
++                                vk::AccessFlagBits2::eTransferRead);
++                runtime.FlushBarriers();
++                upscaler.DumpPresented(image.GetImage(), image_size.width, image_size.height,
++                                       view_info.format);
++            }
++            runtime.Transit(&image, vk::ImageLayout::eShaderReadOnlyOptimal,
++                            vk::PipelineStageFlagBits2::eFragmentShader,
++                            vk::AccessFlagBits2::eShaderRead);
+             runtime.FlushBarriers();
+-            upscaler.DumpPresented(image.GetImage(), image_size.width, image_size.height,
+-                                   view_info.format);
+-        }
+-        runtime.Transit(&image, vk::ImageLayout::eShaderReadOnlyOptimal,
+-                        vk::PipelineStageFlagBits2::eFragmentShader,
+-                        vk::AccessFlagBits2::eShaderRead);
+-        runtime.FlushBarriers();
++        }
++    }
++    static thread_local unsigned presented = 0;
++    if (++presented % 120 == 1) {
++        std::printf("QHD present input=%ux%u frame=%ux%u index=%u\n",
++                    image_size.width,image_size.height,frame->width,frame->height,presented);
++        std::fflush(stdout);
+     }
+     expected_ratio = static_cast<float>(image_size.width) / static_cast<float>(image_size.height);
+ 
+@@ -652,6 +713,7 @@
+         };
+         cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer, vk::PipelineStageFlagBits::eTransfer,
+                                vk::DependencyFlagBits::eByRegion, clear_done, {}, {});
++        P1Sample(instance,scheduler,cmdbuf,frame->image,frame->width,frame->height);
+         cmdbuf.blitImage(frame->image, vk::ImageLayout::eTransferSrcOptimal, swapchain_image,
+                          vk::ImageLayout::eTransferDstOptimal,
+                          MakeImageBlitFit(frame->width, frame->height, extent.width, extent.height),
+@@ -769,9 +831,16 @@
+         }
+     }
+ 
+-    if (frame->width != expected_frame_width || frame->height != expected_frame_height ||
++    // Q60 0.1.1: match the last postprocessing target to the scene's output
++    // setting. The swapchain can still use the desktop's physical dimensions.
++    const int index = BbSettings::Get().output_res.load();
++    const int output = index >= 0 && index < BbSettings::OutputCount
++                         ? index : BbSettings::OutputDefault;
++    const u32 width = BbSettings::OutputWidths[output];
++    const u32 height = BbSettings::OutputHeights[output];
++    if (frame->width != width || frame->height != height ||
+         frame->is_hdr != swapchain.GetHDR()) {
+-        RecreateFrame(frame, expected_frame_width, expected_frame_height);
++        RecreateFrame(frame, width, height);
+     }
+ 
+     return frame;
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_instance.cpp
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_instance.cpp
+@@ -229,6 +229,7 @@
+     return GetReadableVersion(version);
+ }
+ 
++bool p1Enabled=false;
+ bool Instance::CreateDevice() {
+     const vk::StructureChain feature_chain = physical_device.getFeatures2<
+         vk::PhysicalDeviceFeatures2, vk::PhysicalDeviceVulkan11Features,
+@@ -471,6 +472,16 @@
+     const auto vk11_features = feature_chain.get<vk::PhysicalDeviceVulkan11Features>();
+     vk12_features = feature_chain.get<vk::PhysicalDeviceVulkan12Features>();
+     vk13_features = feature_chain.get<vk::PhysicalDeviceVulkan13Features>();
++    VkPhysicalDevicePresentTimingFeaturesEXT time{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_TIMING_FEATURES_EXT};
++    VkPhysicalDevicePresentId2FeaturesKHR id2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_2_FEATURES_KHR,&time};
++    if(std::getenv("DMC_P1_DIR") && VULKAN_HPP_DEFAULT_DISPATCHER.vkGetPhysicalDeviceSurfaceCapabilities2KHR){
++        VkPhysicalDeviceFeatures2 root{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,&id2};
++        VULKAN_HPP_DEFAULT_DISPATCHER.vkGetPhysicalDeviceFeatures2(physical_device,&root);
++        p1Enabled=id2.presentId2 && time.presentTiming &&
++            add_extension(VK_KHR_CALIBRATED_TIMESTAMPS_EXTENSION_NAME) &&
++            add_extension(VK_KHR_PRESENT_ID_2_EXTENSION_NAME) && add_extension(VK_EXT_PRESENT_TIMING_EXTENSION_NAME);
++        time.presentAtAbsoluteTime=time.presentAtRelativeTime=VK_FALSE;
++    }
+     vk::StructureChain device_chain = {
+         vk::DeviceCreateInfo{
+             .queueCreateInfoCount = queue_info_count,
+@@ -698,7 +709,13 @@
+         device_chain.unlink<vk::PhysicalDeviceShaderFloat8FeaturesEXT>();
+     }
+ 
+-    auto [device_result, dev] = physical_device.createDeviceUnique(device_chain.get());
++    auto p1info=device_chain.get();
++    if(p1Enabled){ time.pNext=const_cast<void*>(p1info.pNext);p1info.pNext=&id2; }
++    auto [device_result, dev] = physical_device.createDeviceUnique(p1info);
++    if(p1Enabled && device_result!=vk::Result::eSuccess){
++        p1Enabled=false;
++        auto retry=physical_device.createDeviceUnique(device_chain.get());device_result=retry.result;dev=std::move(retry.value);
++    }
+     if (device_result != vk::Result::eSuccess) {
+         LOG_CRITICAL(Render_Vulkan, "Failed to create device: {}", vk::to_string(device_result));
+         return false;
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_swapchain.cpp
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_swapchain.cpp
+@@ -11,6 +11,111 @@
+ #include "video_core/renderer_vulkan/vk_instance.h"
+ #include "video_core/renderer_vulkan/vk_swapchain.h"
+ 
++#include <chrono>
++#include <atomic>
++std::atomic_bool dmcSync60{false};
++std::atomic_bool dmcAdjust{false};
++namespace Vulkan {
++extern bool p1Enabled;
++namespace {
++struct P1Timing {
++    FILE* presents{};
++    FILE* timing{};
++    PFN_vkGetPastPresentationTimingEXT past{};
++    VkPresentStageFlagsEXT stages{};
++    uint64_t domain{},seq{};
++    bool active{};
++    uint32_t pending{};
++    uint64_t lastOut{}, lastMiss{}, settle{}, lastID{}, lastDomain{};
++    void phase(uint64_t id,uint64_t stamp, uint64_t clock){
++        if (!dmcSync60.load() || !stamp) return;
++        if (lastOut && stamp>lastOut && clock==lastDomain && id>settle){
++            const uint64_t dt=stamp-lastOut;
++            // A repeated refresh AND a discarded present close together:
++            // shift the next software deadline once, then let the queues settle.
++            if(dt>29000000 && dt<38000000 && id==lastID+2){
++                if(lastMiss && id-lastMiss<=32){
++                    dmcAdjust.store(true);
++                    settle=id+90; lastMiss=0;
++                    std::printf("Q60 phase correction at present %llu\n",(unsigned long long)id);
++                } else lastMiss=id;
++            }
++        }
++        lastOut=stamp; lastID=id; lastDomain=clock;
++    }
++    void configure(const Instance& instance,vk::SurfaceKHR surface,vk::SwapchainCreateInfoKHR& ci){
++        active=false; pending=0; stages=0; lastOut=lastMiss=lastID=settle=0; dmcAdjust=false;
++        const char* dir=std::getenv("DMC_P1_DIR");
++        if(!dir)return;
++        if(!presents){
++            presents=std::fopen((std::string(dir)+"/present.csv").c_str(),"w");
++            if(presents)std::fputs("id,unix_us,queue_us,code,mode\n",presents);
++        }
++        if(!p1Enabled)return;
++        auto capsFn=VULKAN_HPP_DEFAULT_DISPATCHER.vkGetPhysicalDeviceSurfaceCapabilities2KHR;
++        if(!capsFn)return;
++        VkSurfaceCapabilitiesPresentId2KHR pid{VK_STRUCTURE_TYPE_SURFACE_CAPABILITIES_PRESENT_ID_2_KHR};
++        VkPresentTimingSurfaceCapabilitiesEXT tc{VK_STRUCTURE_TYPE_PRESENT_TIMING_SURFACE_CAPABILITIES_EXT,&pid};
++        VkSurfaceCapabilities2KHR caps{VK_STRUCTURE_TYPE_SURFACE_CAPABILITIES_2_KHR,&tc};
++        VkPhysicalDeviceSurfaceInfo2KHR si{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SURFACE_INFO_2_KHR,nullptr,surface};
++        if(capsFn(instance.GetPhysicalDevice(),&si,&caps)!=VK_SUCCESS ||
++           !pid.presentId2Supported || !tc.presentTimingSupported)return;
++        stages=tc.presentStageQueries & (VK_PRESENT_STAGE_QUEUE_OPERATIONS_END_BIT_EXT |
++                                      VK_PRESENT_STAGE_IMAGE_FIRST_PIXEL_OUT_BIT_EXT);
++        if(stages)ci.flags=vk::SwapchainCreateFlagsKHR(VK_SWAPCHAIN_CREATE_PRESENT_TIMING_BIT_EXT |
++                                                VK_SWAPCHAIN_CREATE_PRESENT_ID_2_BIT_KHR);
++    }
++    void init(VkDevice dev,VkSwapchainKHR sc){
++        if(!stages)return;
++        auto& api=VULKAN_HPP_DEFAULT_DISPATCHER;
++        auto setSize=api.vkSetSwapchainPresentTimingQueueSizeEXT;
++        auto domains=api.vkGetSwapchainTimeDomainPropertiesEXT;
++        past=api.vkGetPastPresentationTimingEXT;
++        if(!past || !domains || !setSize || setSize(dev,sc,128)!=VK_SUCCESS)return;
++        VkTimeDomainKHR types[16]{}; uint64_t ids[16]{},generation{};
++        VkSwapchainTimeDomainPropertiesEXT info{VK_STRUCTURE_TYPE_SWAPCHAIN_TIME_DOMAIN_PROPERTIES_EXT,nullptr,16,types,ids};
++        auto code=domains(dev,sc,&info,&generation);
++        if(code!=VK_SUCCESS || !info.timeDomainCount)return;
++        domain=ids[0];
++        for(u32 i=0;i<info.timeDomainCount;i++)if(types[i]==VK_TIME_DOMAIN_QUERY_PERFORMANCE_COUNTER_KHR)domain=ids[i];
++        if(!timing){
++            timing=std::fopen((std::string(std::getenv("DMC_P1_DIR"))+"/display.csv").c_str(),"w");
++            if(timing)std::fputs("id,domain,clock,queue_end,pixel_out,complete\n",timing);
++        }
++        active=timing!=nullptr;
++        std::printf("Q60 timing active=%d stages=%x domain=%llu\n",int(active),stages,domain);
++    }
++    void collect(VkDevice dev,VkSwapchainKHR sc){
++        if(!active || !pending)return;
++        VkPastPresentationTimingInfoEXT in{VK_STRUCTURE_TYPE_PAST_PRESENTATION_TIMING_INFO_EXT,nullptr,0,sc};
++        VkPastPresentationTimingEXT records[24]{};
++        VkPresentStageTimeEXT times[24][2]{};
++        for(u32 i=0;i<24;i++){
++            records[i].sType=VK_STRUCTURE_TYPE_PAST_PRESENTATION_TIMING_EXT;
++            records[i].presentStageCount=2; records[i].pPresentStages=times[i];
++        }
++        VkPastPresentationTimingPropertiesEXT out{VK_STRUCTURE_TYPE_PAST_PRESENTATION_TIMING_PROPERTIES_EXT,nullptr,0,0,24,records};
++        auto code=past(dev,&in,&out);
++        if(code!=VK_SUCCESS && code!=VK_INCOMPLETE){ active=false;return; }
++        pending-=std::min(pending,out.presentationTimingCount);
++        for(u32 i=0;i<out.presentationTimingCount;i++){
++            auto& r=records[i];
++            uint64_t end=0,px=0;
++            for(u32 j=0;j<r.presentStageCount;j++){
++                auto& t=times[i][j];
++                if(t.stage==VK_PRESENT_STAGE_QUEUE_OPERATIONS_END_BIT_EXT)end=t.time;
++                if(t.stage==VK_PRESENT_STAGE_IMAGE_FIRST_PIXEL_OUT_BIT_EXT)px=t.time;
++            }
++            if(r.reportComplete) phase(r.presentId,px,r.timeDomainId);
++            std::fprintf(timing,"%llu,%u,%llu,%llu,%llu,%u\n",r.presentId,unsigned(r.timeDomain),r.timeDomainId,end,px,r.reportComplete);
++        }
++        if(seq%60==0)std::fflush(timing);
++    }
++};
++static P1Timing p1;
++}
++}
++
+ namespace Vulkan {
+ 
+ static constexpr vk::SurfaceFormatKHR SURFACE_FORMAT_HDR = {
+@@ -64,7 +169,7 @@
+     const vk::SharingMode sharing_mode =
+         exclusive ? vk::SharingMode::eExclusive : vk::SharingMode::eConcurrent;
+     const auto format = needs_hdr ? SURFACE_FORMAT_HDR : surface_format;
+-    const vk::SwapchainCreateInfoKHR swapchain_info = {
++    vk::SwapchainCreateInfoKHR swapchain_info = {
+         .surface = surface,
+         .minImageCount = image_count,
+         .imageFormat = format.format,
+@@ -83,10 +188,16 @@
+         .oldSwapchain = old_swapchain,
+     };
+ 
++    p1.configure(instance,surface,swapchain_info);
+     auto [swapchain_result, chain] = instance.GetDevice().createSwapchainKHR(swapchain_info);
++    if(swapchain_result!=vk::Result::eSuccess && p1.stages){
++        swapchain_info.flags={};p1.stages=0;
++        auto retry=instance.GetDevice().createSwapchainKHR(swapchain_info);swapchain_result=retry.result;chain=retry.value;
++    }
+     ASSERT_MSG(swapchain_result == vk::Result::eSuccess, "Failed to create swapchain: {}",
+                vk::to_string(swapchain_result));
+     swapchain = chain;
++    p1.init(instance.GetDevice(),swapchain);
+     if (old_swapchain) {
+         instance.GetDevice().destroySwapchainKHR(old_swapchain);
+     }
+@@ -144,7 +255,7 @@
+ }
+ 
+ bool Swapchain::Present() {
+-    const vk::PresentInfoKHR present_info = {
++    vk::PresentInfoKHR present_info = {
+         .waitSemaphoreCount = 1,
+         .pWaitSemaphores = &present_ready[image_index],
+         .swapchainCount = 1,
+@@ -152,7 +263,20 @@
+         .pImageIndices = &image_index,
+     };
+ 
++    using namespace std::chrono;
++    const uint64_t id=++p1.seq;
++    p1.collect(instance.GetDevice(),swapchain);
++    VkPresentTimingInfoEXT ti{VK_STRUCTURE_TYPE_PRESENT_TIMING_INFO_EXT,nullptr,0,0,p1.domain,p1.stages,0};
++    VkPresentTimingsInfoEXT ts{VK_STRUCTURE_TYPE_PRESENT_TIMINGS_INFO_EXT,nullptr,1,&ti};
++    VkPresentId2KHR ids{VK_STRUCTURE_TYPE_PRESENT_ID_2_KHR,&ts,1,&id};
++    if(p1.active && p1.pending<112){ present_info.pNext=&ids; ++p1.pending; }
++    const auto t0=steady_clock::now();
+     auto result = instance.GetPresentQueue().presentKHR(present_info);
++    if(p1.presents){
++        const auto us=duration_cast<microseconds>(steady_clock::now()-t0).count();
++        std::fprintf(p1.presents,"%llu,%lld,%lld,%d,%d\n",id,(long long)duration_cast<microseconds>(system_clock::now().time_since_epoch()).count(),(long long)us,int(result),int(present_mode));
++        if(id%60==0)std::fflush(p1.presents);
++    }
+     if (result == vk::Result::eErrorOutOfDateKHR || result == vk::Result::eSuboptimalKHR) {
+         needs_recreation = true;
+     } else {
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_platform.cpp
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_platform.cpp
+@@ -195,6 +195,7 @@
+ 
+     if (window_type != Frontend::WindowSystemType::Headless) {
+         extensions.push_back(VK_KHR_SURFACE_EXTENSION_NAME);
++        extensions.push_back(VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME);
+     }
+ 
+     if (EmulatorSettings.IsHdrAllowed()) {
+--- a/gpu/shadps4/core/libraries/videoout/driver.cpp
++++ b/gpu/shadps4/core/libraries/videoout/driver.cpp
+@@ -38,6 +38,7 @@
+ #include "video_core/renderer_vulkan/vk_presenter.h"
+ #include "video_core/renderer_vulkan/vk_scheduler.h"
+ 
++extern std::atomic_bool dmcAdjust;
+ extern std::unique_ptr<Vulkan::Presenter> presenter;
+ extern std::unique_ptr<AmdGpu::Liverpool> liverpool;
+ 
+@@ -871,17 +872,25 @@
+             next_flip = now + period;
+         } else {
+             next_flip = std::max(next_flip + period, now - period);
++            if (pace && dmcAdjust.exchange(false) && period.count()>16000000 &&
++                period.count()<17000000 && next_flip > now+std::chrono::milliseconds(13)) {
++                next_flip -= std::chrono::microseconds(2200);
++            }
+         }
+     };
+     std::printf("VideoOut: DmC pacing %s\n", pace ? "on" : "off");
+     std::printf("VideoOut: vblank %u Hz, frame limit %u FPS\n",
+                 EmulatorSettings.GetVblankFrequency(), current_limit());
+ 
+-    const auto receive_request = [this] -> Request {
++    // Q60 0.1.1: before the first guest submit, keep ticking vblank but do
++    // not queue synthetic blank presents against the initializing window.
++    bool received_frame = false;
++    const auto receive_request = [this, &received_frame] -> Request {
+         std::scoped_lock lk{mutex};
+         if (!requests.empty()) {
+             const auto request = requests.front();
+             requests.pop();
++            received_frame = true;
+             return request;
+         }
+         return {};
+@@ -916,7 +925,7 @@
+             if (!request) {
+                 if (timer.GetTotalWait().count() < 0) { // Dont draw too fast
+                     if (!main_port.is_open) {
+-                        DrawBlankFrame();
++                        if (received_frame) DrawBlankFrame();
+                     } else if (ImGui::Core::MustKeepDrawing()) {
+                         DrawLastFrame();
+                     }
+--- a/gpu/shim/window.cpp
++++ b/gpu/shim/window.cpp
+@@ -13,6 +13,8 @@
+ #include "bbport_overlay.h"
+ #include "bbport_settings.h"
+ 
++#include <atomic>
++extern std::atomic_bool dmcSync60;
+ namespace Frontend {
+ 
+ namespace {
+@@ -90,10 +92,35 @@
+                             BbSettings::Get().fullscreen.load(std::memory_order_relaxed);
+     SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN, fullscreen);
+     base_title = title;
++    // Modified 2026-12-13: keep S3 offline warm-up invisible.
++    if (std::getenv("DMC_S3_WARM_ONLY") || std::getenv("DMC_QHD_TEST"))
++        SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIDDEN_BOOLEAN, true);
+     window = SDL_CreateWindowWithProperties(props);
+     SDL_DestroyProperties(props);
+     ASSERT_MSG(window, "Failed to create window: {}", SDL_GetError());
+ 
++    // P1: only this SDL fullscreen window, never change the desktop default.
++    if (fullscreen && std::getenv("DMC_P1_SYNC") && !std::getenv("DMC_S3_WARM_ONLY")) {
++        int count=0;
++        const auto* desktop=SDL_GetDesktopDisplayMode(display);
++        auto** modes=SDL_GetFullscreenDisplayModes(display,&count);
++        const SDL_DisplayMode* best=nullptr;
++        for(int i=0;desktop && modes && i<count;i++){
++            const auto* m=modes[i];
++            if(m->w!=desktop->w || m->h!=desktop->h || m->format!=desktop->format ||
++               m->refresh_rate<59.9f || m->refresh_rate>60.1f) continue;
++            best=m;
++            if(m->refresh_rate==60.0f) break;
++        }
++        if(best && SDL_SetWindowFullscreenMode(window,best)) SDL_SyncWindow(window);
++        if(const auto* current=SDL_GetCurrentDisplayMode(display)){
++            dmcSync60.store(current->refresh_rate>59.9f && current->refresh_rate<60.1f);
++            std::printf("Q60 game display %dx%d %.4f Hz, compatible mode %d\n",
++                        current->w,current->h,current->refresh_rate,int(best!=nullptr));
++            std::fflush(stdout);
++        }
++        SDL_free(modes);
++    }
+     const char* driver = SDL_GetCurrentVideoDriver();
+     const SDL_PropertiesID wp = SDL_GetWindowProperties(window);
+ #ifdef _WIN32
+@@ -254,6 +281,13 @@
+ }
+ 
+ bool WindowSDL::PollEvents() {
++    static const auto stop_file=std::getenv("DMC_P1_TEST_STOP");
++    if(stop_file && std::remove(stop_file)==0) {
++        dmcSync60=false;
++        SDL_SetWindowFullscreenMode(window,nullptr);
++        SDL_SyncWindow(window);
++        return false;
++    }
+     // SacredFire: the menu's fullscreen switch applies here, on the window thread.
+     {
+         // A failure is logged once per requested state, not on every poll.
+@@ -324,6 +358,11 @@
+             break;
+         }
+     }
++    if(!is_open && std::getenv("DMC_P1_SYNC")){
++        dmcSync60=false;
++        SDL_SetWindowFullscreenMode(window,nullptr);
++        SDL_SyncWindow(window);
++    }
+     UpdateCursor();
+     return is_open;
+ }
+--- a/gpu/shim/bbport_overlay.cpp
++++ b/gpu/shim/bbport_overlay.cpp
+@@ -54,7 +54,7 @@
+ bool initialized = false;
+ std::atomic<bool> menu_open{false};
+ std::atomic<bool> pad_rescan_requested{false}; // SacredFire: the menu's "Rescan controllers"
+-bool l3_down = false, r3_down = false;
++
+ bool dirty = false; // settings changed while open: saved on close
+ float base_scale = 1.0f;
+ 
+@@ -911,11 +911,7 @@
+     case SDL_EVENT_KEY_DOWN:
+     case SDL_EVENT_KEY_UP: {
+         const bool down = event.type == SDL_EVENT_KEY_DOWN;
+-        if (down && !event.key.repeat &&
+-            (event.key.key == SDLK_INSERT || (is_open && event.key.key == SDLK_ESCAPE))) {
+-            SetOpen(event.key.key == SDLK_INSERT ? !is_open : false);
+-            return true;
+-        }
++        // No settings menu shortcuts. Preserve normal game input and FPS.
+         if (!is_open) {
+             return false;
+         }
+@@ -931,15 +927,6 @@
+     case SDL_EVENT_GAMEPAD_BUTTON_UP: {
+         const bool down = event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+         const u8 button = event.gbutton.button;
+-        if (button == SDL_GAMEPAD_BUTTON_LEFT_STICK) {
+-            l3_down = down;
+-        } else if (button == SDL_GAMEPAD_BUTTON_RIGHT_STICK) {
+-            r3_down = down;
+-        }
+-        if (down && l3_down && r3_down) {
+-            SetOpen(!is_open);
+-            return true;
+-        }
+         if (!is_open) {
+             return false;
+         }

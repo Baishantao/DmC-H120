@@ -12,6 +12,8 @@
 
 Two variants are provided. **Game content, Chinese localization, texture validation and lighting changes are identical**; the only difference is whether the launcher includes the "Version & DLC" manager page.
 
+**Launcher interface:** the launcher UI (main window, key settings, dialogs and messages) is in **English**. On a fresh install it starts with **Game Language = Original**, and **Chinese Battle HUD** / **Original Glyph Enhancement** are **unchecked** by default; switch to `Simplified Chinese` and tick them if you want the Chinese adaptation.
+
 | File | Description |
 | --- | --- |
 | `DmC-H120-v0.3.1-CHS10-DLC.zip` | **Full edition (recommended)**: includes the "Version & DLC" manager page to import the base game separately and add matching update patches / DLC |
@@ -28,8 +30,9 @@ Each zip extracts to its own root folder (`DmC-H120-v0.3.1-CHS10-DLC` / `...-Def
 
 ### 2.1 Simplified Chinese (CHS 10 · original fan translation by Mo_MoHe team)
 
-- New **Game Language** selector in the launcher: `Original` / `Simplified Chinese`; with Chinese selected, **Chinese Battle HUD** and **Original Glyph Enhancement** become available.
-- Original translation glyph shapes and sizes are preserved; Original Glyph Enhancement is enabled by default at 2K / 4K and disabled at 1080p.
+- **English launcher UI**: all launcher pages, key-binding editor, dialogs and status messages are in English; the header shows `v0.3.1 CHS 10`.
+- New **Game Language** selector in the launcher: `Original` / `Simplified Chinese`; with Chinese selected, **Chinese Battle HUD** and **Original Glyph Enhancement** become available. **Defaults: Original selected, both Chinese options unchecked**; enable them manually when you want the Chinese adaptation.
+- Original translation glyph shapes and sizes are preserved; **Original Glyph Enhancement** is an option (recommended at 2K / 4K, can be turned off at any resolution; off by default).
 - Terminology unified: Vergil's moves are consistently **Angel Pull / Demon Drag**, and the mode is named **Must Style Mode**; previous environmental-kill and Bloody Palace translation additions are retained.
 - Counter-attack prompts from 17 enemy resource packages (33 entries) intentionally stay in the original language.
 - Chinese resources are loaded through a temporary directory using hard links: a **writable NTFS game folder** is required. Do not edit the temporary directory; the launcher cleans it up on exit.
@@ -106,7 +109,7 @@ Each zip extracts to its own root folder (`DmC-H120-v0.3.1-CHS10-DLC` / `...-Def
 2. Run `DmC-Launcher.exe`.
 3. Select the full game folder containing `eboot.bin` and `DevilGame` (or use "Select PKG" to import a base PKG, with patches / DLC multi-selected; the DLC edition can also import or add them from "Version & DLC").
 4. Choose Game Language (Original / Simplified Chinese), Chinese Battle HUD, Original Glyph Enhancement, render size, frame-rate cap, visual style, FSR / sharpening, high-FPS adaptation, etc., then click "Launch Game".
-5. Full instructions are in `README.txt` and `KBM.txt` inside the package.
+5. Full instructions are in `README.txt` and `KBM.txt` inside the package (these two files are the original build documents in Chinese; the launcher itself and its defaults follow these English release notes).
 
 Checksum example (PowerShell):
 

@@ -1,103 +1,101 @@
-# DmC H120 — DmC: Devil May Cry Definitive Edition · 高帧率 PC 移植（简体中文）
+# DmC H120 — DmC: Devil May Cry Definitive Edition · High-FPS PC Port (Simplified Chinese)
 
 [![License: GPL-2.0](https://img.shields.io/badge/License-GPL%202.0-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey.svg)](#)
 [![Status](https://img.shields.io/badge/status-experimental-orange.svg)](#)
 [![Latest Release](https://img.shields.io/badge/release-v0.3.1-blue.svg)](https://github.com/Baishantao/DmC-H120/releases/tag/v0.3.1)
 
-**本项目是开源软件，以 GNU GPL v2.0 许可证发布。源码完全公开，欢迎审查、复刻与提交补丁。**
+**This project is open source software released under the GNU General Public License v2.0. Full source is public — review, fork and patches are welcome.**
 
-> **This project is open source, released under the GNU General Public License v2.0.**
-> Full source is public. Review, fork and patches are welcome.
+Based on the Vulkan graphics stack of [shadPS4](https://github.com/shadps4-emu/shadPS4), this project turns the PS4 version of
+DmC: Definitive Edition (EU CUSA01022 / US CUSA01013) into a native Windows port running at 1080p / 1440p / 4K with
+60 or 120 FPS caps, with built-in **Simplified Chinese (original fan translation by the Mo_MoHe team)** adaptation.
+The launcher selects a PKG or game folder and manages language / battle HUD, resolution / frame rate / visual style / FSR,
+Version & DLC, key bindings and save paths.
 
-基于 [shadPS4](https://github.com/shadps4-emu/shadPS4) 的 Vulkan 图形栈改造，把 PS4 版
-DmC: Definitive Edition（欧版 CUSA01022 / 美版 CUSA01013）做成可在 Windows 上以 1080p / 1440p / 4K、
-60 或 120 FPS 运行的本地移植版，并集成**简体中文（墨盒 Mo_MoHe 团队原汉化）**适配。
-启动器负责选择 PKG 或游戏目录、汉化与战斗 HUD、分辨率 / 帧率 / 画面风格 / FSR、版本与 DLC、键位与存档路径。
-
-**本项目不包含游戏本体文件、任何密钥或用户存档。** 你必须自备已解密、已合法持有的
-CUSA01022（欧版）或 CUSA01013（美版）PKG / 游戏目录才能运行。
+**This project does not include game files, keys or user saves.** You must supply your own legally owned, decrypted
+CUSA01022 (EU) or CUSA01013 (US) PKG / game folder to run it.
 
 ---
 
-## 最新版本 v0.3.1 · CHS 10 · T4（2026-12-19）
+## Latest Release — v0.3.1 · CHS 10 (2026-12-19)
 
-**下载 / Download**：[GitHub Releases · v0.3.1](https://github.com/Baishantao/DmC-H120/releases/tag/v0.3.1)
-（完整发布说明见 [RELEASE-v0.3.1.md](RELEASE-v0.3.1.md)）
+**Download**: [GitHub Releases · v0.3.1](https://github.com/Baishantao/DmC-H120/releases/tag/v0.3.1)
+(full notes: [RELEASE-v0.3.1.md](RELEASE-v0.3.1.md))
 
-| 发行文件 | 说明 |
+| Asset | Description |
 | --- | --- |
-| `DmC-H120-v0.3.1-CHS10-T4-DLC.zip` | **完整版（推荐）**：Windows x64 便携包，含「版本与 DLC」管理页 |
-| `DmC-H120-v0.3.1-CHS10-T4-Default.zip` | **标准版**：其余相同，不含「版本与 DLC」页 |
-| `DmC-H120-v0.3.1-CHS10-T4-DLC-source.zip` / `...-Default-source.zip` | 对应变体的 v0.3.1 源码快照（GPL-2.0；基于 v0.2.9 源码 + 补丁） |
-| `RELEASE.md` / `SHA256SUMS.txt` | 发布说明与 SHA-256 校验值 |
+| `DmC-H120-v0.3.1-CHS10-DLC.zip` | **Full edition (recommended)**: Windows x64 portable package with the "Version & DLC" manager page |
+| `DmC-H120-v0.3.1-CHS10-Default.zip` | **Standard edition**: identical except it has no "Version & DLC" page |
+| `DmC-H120-v0.3.1-CHS10-DLC-source.zip` / `...-Default-source.zip` | v0.3.1 source snapshot per variant (GPL-2.0; v0.2.9 source + patches) |
+| `RELEASE.md` / `SHA256SUMS.txt` | Release notes and SHA-256 checksums |
 
-两包均已清理：仅保留默认配置，不含个人存档、日志、着色器缓存、`data/out` 或 `data/imports`。
+Both zips are cleaned: default configs only — no personal saves, logs, shader caches, `data/out` or `data/imports`.
 
-### v0.3.1 更新内容（相对 v0.2.9）
+### What's New in v0.3.1 (since v0.2.9)
 
-- **简体中文（CHS 10 · 墨盒 Mo_MoHe 团队原汉化）**：启动器新增「游戏语言：原版 / 简体中文」，可选「中文战斗 HUD」与「原字形增强」（默认 2K / 4K 开启、1080p 关闭）。维吉尔招式统一为「天使牵引 / 恶魔拖拽」，模式名「Must Style 模式」；保留原汉化字形与尺寸、环境击杀与血宫补译；17 个敌方资源包中的 33 条反击提示保留原文。汉化通过临时目录硬链接加载，需要可写的 NTFS 游戏目录，启动器退出时清理。
-- **纹理读取与校验（T4 及 T1–T3）**：纹理校验表 `data/texture-table.txt` 扩充到 **39,883 条**不同加载尺寸记录；补全首次上传 / 复用时的校验与恢复、BC 纹理重上传私有快照、开关光焰（switch flare）贴图修复、`.tfc/.xxx` 读取串行化与错误回退，降低贴图错乱 / 闪烁 / 串图概率。
-- **光影调整（S1）**：启用精确遮挡查询，修正隐藏 / 完全遮挡物体的可见性判定与阴影体标记清除时机；默认开启，可在 `data/advanced.ini` 用 `DMC_LIGHT_QUERY=0` / `DMC_SHADOW_CLEAR=0` 关闭对比。
-- **画面异常记录（F10）**：按 F10 并松开记录画面问题（两次操作间隔约 2 秒）；每次启动前 3 次有效采集请求前后画面帧与绘制记录，前 32 次还会输出 `assets_N.csv` / `stream_N.csv`（采集时可能短暂卡顿）。F9 仍用于性能日志标记卡顿，F5–F10 为预留键。
-- **版本与 DLC（DLC 版专属页面）**：选择本体后可打开「版本与 DLC」，单独导入已选本体，或追加同编号的升级补丁和 DLC（无需立即启动游戏）。追加安装更新当前游戏目录，覆盖前的文件备份到 `data/backups`；版本读自 `APP_VER`，安装历史只记录本启动器应用过的内容，DLC 列表按本体编号显示登记信息。
-- **资源包与地区适配**：本体支持任意外层文件夹名、`Image0 / Sc0` 布局与未知编号；补丁 / DLC 需可匹配编号；缺少标准 `TITLE_ID` 时使用 `data/user/custom-…` 独立存档；语言表优先 `INT`、其次 `RUS` 等；本次运行日志目录输出 `compatibility.txt`。
-- **键位默认值调整**：`＋`（Options / Start）→ OPTIONS；触摸板左半按下 → SHARE；实体 `−` 与触摸板右半留空；枪械特殊技 / 魔化 / 下瞬的快捷键默认留空（原生组合仍可自行按出）；手柄设置顶部保留「模拟触摸板」，默认「仅无触摸板时」启用。**不要沿用旧版 `controls.ini`，建议单独解压新版。**
+- **Simplified Chinese (CHS 10 · original translation by the Mo_MoHe team)**: new Game Language selector (`Original` / `Simplified Chinese`), with `Chinese Battle HUD` and `Original Glyph Enhancement` (on by default at 2K / 4K, off at 1080p). Vergil's moves are unified as "Angel Pull / Demon Drag", the mode is named "Must Style Mode"; original glyph shapes and sizes, environmental-kill and Bloody Palace additions are kept; 33 counter-attack prompts from 17 enemy resource packages stay in the original language. Chinese data is loaded via a temporary hard-linked directory: a writable NTFS game folder is required, and it is cleaned up on launcher exit.
+- **Texture Reading & Validation**: `data/texture-table.txt` expanded to **39,883 records**; first-upload / reuse validation and restore from original `.tfc/.xxx`, isolated staging snapshots for BC re-uploads, switch-flare texture repair, serialized package-read cursors — reducing texture corruption / flicker / mixing.
+- **Lighting & Shadows**: precise occlusion queries for hidden / fully occluded objects and fixed stencil clear timing in the shadow-volume pass; enabled by default, can be disabled via `DMC_LIGHT_QUERY=0` / `DMC_SHADOW_CLEAR=0` in `data/advanced.ini`.
+- **Frame Problem Capture (F10)**: press and release F10 to record a visual issue (about 2 s between presses); the first 3 valid captures per run request before/after frames and draw records (when free space > 1 GiB), and the first 32 also write `assets_N.csv` / `stream_N.csv` (capture may stutter briefly). F9 still marks stutters; F5–F10 are reserved keys.
+- **Version & DLC (DLC edition)**: open "Version & DLC" after selecting a base game to import it separately or add matching update patches / DLC without launching. Overwritten files are backed up per batch to `data/backups`; version comes from `APP_VER` and only this launcher's installs are recorded.
+- **Package & Region Handling**: base game supports arbitrary outer folder names, `Image0 / Sc0` layouts and unknown IDs; missing `TITLE_ID` falls back to an isolated `data/user/custom-…` save; language tables prefer `INT`, then `RUS`; `compatibility.txt` reports actual choices in the run log folder.
+- **Input Defaults**: `+` (Options / Start) → OPTIONS; left touchpad press → SHARE; physical `−` and right touchpad unbound; Gun Special / Devil / Blink have no default shortcut (native combos still work); "Simulate Touchpad" remains and defaults to "only without a touchpad". **Do not reuse an old `controls.ini`; extract into a fresh folder.**
 
-> **注意事项**：请全新解压到新的可写文件夹，不要用旧版校验表覆盖新版 `data/texture-table.txt`。
-> 简体中文模式需要可写 NTFS 游戏目录（支持硬链接）；若卡加载，先关闭「中文战斗 HUD」复测，必要时切回「原版」。
-> 换版本前备份 `data\user\savedata`，不要把存档、日志、`data\out`、`data\imports` 或缓存打包上传；F10 采集与日志可能含本机路径，公开前请检查。
+> **Notes**: extract to a new writable folder; do not overwrite the new `data/texture-table.txt` with an older table.
+> Simplified Chinese requires a writable NTFS game folder (hard links). If loading hangs, disable "Chinese Battle HUD" and retest, then switch back to "Original" if needed.
+> Back up `data\user\savedata` before changing versions, and do not upload saves, logs, `data\out`, `data\imports` or caches in a repacked folder. F10 captures and logs may contain local paths — review before sharing.
 
-### 问题反馈 / 留言
+### Feedback & Questions
 
-遇到问题、Bug、兼容性异常或有使用建议，请到 **B 站视频评论区留言**：
+**For problems, bugs, compatibility issues or suggestions, please leave a comment under the Bilibili video:**
 
 **https://www.bilibili.com/video/BV1ugCDzDEA7/**
-（视频：《【新鬼泣决定版】反编译 已在github开源发布 附使用教学》）
+(Video: 《【新鬼泣决定版】反编译 已在github开源发布 附使用教学》)
 
-留言请尽量附：使用的变体（DLC / Default）与汉化选项、显卡型号与驱动版本、Windows 版本、渲染尺寸 / 帧率 / 画面风格 / FSR、问题现象与复现步骤；日志只截取相关片段，**不要**上传完整日志（可能含本机绝对路径）、游戏文件、密钥或存档。
+Please include: variant used (DLC / Default) and localization options, GPU model and driver version, Windows version, render size / frame-rate cap / visual style / FSR, symptoms and reproduction steps. Include only relevant log excerpts; **never** upload full logs (they may contain absolute local paths), game files, keys or saves.
 
 ---
 
-## 开源许可 / License
+## License
 
-| 项目 | 内容 |
+| Item | Description |
 | --- | --- |
-| 许可证 | **GNU General Public License v2.0**（见 [LICENSE](LICENSE)） |
-| 源码 | 本仓库与发行所附 `source.zip` 均为完整源码，无闭源组件 |
-| 第三方 | 上游组件署名与许可证见 [THIRD-PARTY.md](THIRD-PARTY.md) |
-| 修改分发 | 允许，但衍生作品必须以 GPL-2.0 同样开源并提供源码 |
+| License | **GNU General Public License v2.0** (see [LICENSE](LICENSE)) |
+| Source | This repository and the attached `source.zip` files contain complete source; no closed-source components |
+| Third-party | See [THIRD-PARTY.md](THIRD-PARTY.md) for upstream credits and licenses |
+| Redistribution | Allowed, but derivative works must also be released under GPL-2.0 with source provided |
 
 ---
 
-## 功能 / Features
+## Features
 
-- **简体中文适配（CHS 10）**：可选「原版 / 简体中文」、中文战斗 HUD、原字形增强；基于墨盒 Mo_MoHe 团队原汉化，临时目录硬链接加载。
-- **分辨率与帧率**：1920×1080 / 2560×1440 / 3840×2160，均可搭配 60 或 120 FPS 上限；全屏与窗口化均可选 16:9 / 16:10 / 21:9。
-- **高帧率适配**：解除游戏自带的 70 FPS 帧率上限（第四章等重场景不再被压到约 67 FPS），减少场景切换引起的固定掉帧。
-- **三档画面风格**
-  - `原版` — 保留原始后处理混合（默认）。
-  - `均衡` — 柔化图层贡献减半；4K 下相关辅助目标提升至 2560×1440。
-  - `清晰` — 跳过该层混合，保留抗锯齿与辉光。
-- **FSR 与锐化**：FSR 关闭 / 质量 / 均衡 / 性能；锐化 关闭 / 弱 / 标准 / 强（0 / 0.15 / 0.30 / 0.60）。
-- **纹理读取与校验（T1–T4）**：`data/texture-table.txt` 39,883 条记录，首次上传 / 复用校验、从原 `.tfc/.xxx` 恢复、读取串行化与私有快照，减少贴图异常。
-- **光影调整（S1）**：精确遮挡查询与阴影标记修正，可通过 `data/advanced.ini` 开关。
-- **版本与 DLC（DLC 版）**：独立导入本体或追加同编号补丁 / DLC，覆盖前备份到 `data/backups`，安装历史与 DLC 登记可查。
-- **PKG 与目录导入**：支持「选 PKG」（本体 + 补丁 + DLC 多选）与「选目录 / 选 eboot」；本体支持任意外层文件夹、Image0/Sc0、未知编号。
-- **键鼠与手柄改键**：底部「键位设置」外置改键并独立保存到 `data\controls.ini`，带重复键检测；手柄支持 ＋ / − 映射与「模拟触摸板」。
-- **键鼠体验**：鼠标视角移动与视角回正已适配；F6 切换转镜转速，F7 切换转镜算法，F8 释放 / 捕获鼠标，可调最低推力与偏移。
-- **诊断与采集**：右上角平滑帧率 / 帧时间；F9 性能标记（timeline.csv）；F10 记录画面异常（前后帧与绘制记录、`assets_N.csv` / `stream_N.csv`）。
-- **存档隔离**：所有模式共用 `data\user\savedata`，渲染缓存按分辨率分开存放。
+- **Simplified Chinese (CHS 10)**: Original / Simplified Chinese language switch, Chinese Battle HUD, Original Glyph Enhancement; based on the Mo_MoHe team's original translation, loaded via temporary hard links.
+- **Resolution & frame rate**: 1920×1080 / 2560×1440 / 3840×2160 with 60 or 120 FPS caps; 16:9 / 16:10 / 21:9 aspect in both fullscreen and windowed modes.
+- **High-FPS adaptation**: lifts the game's built-in 70 FPS cap (heavy scenes such as Chapter 4 are no longer clamped near 67 FPS), reducing scene-change frame drops.
+- **Three visual styles**
+  - `Original` — keeps the original post-processing blend (default).
+  - `Balanced` — halves the softening-layer contribution; raises the related auxiliary target to 2560×1440 at 4K.
+  - `Clear` — skips that blend while keeping anti-aliasing and bloom.
+- **FSR & sharpening**: FSR Off / Quality / Balanced / Performance; Sharpening Off / Weak / Standard / Strong (0 / 0.15 / 0.30 / 0.60).
+- **Texture reading & validation**: 39,883-record `data/texture-table.txt`, first-upload / reuse validation, restore from original `.tfc/.xxx`, serialized reads and private snapshots to reduce texture artifacts.
+- **Lighting & shadows**: precise occlusion queries and shadow stencil-clear fixes, toggleable in `data/advanced.ini`.
+- **Version & DLC (DLC edition)**: import a base game separately or add matching patches / DLC, with backups to `data/backups`, install history and DLC registration.
+- **PKG & folder import**: "Select PKG" (base + patches + DLC multi-select) and "Select Folder / Select eboot"; arbitrary outer folder names, Image0/Sc0 layouts and unknown IDs supported.
+- **Keyboard / mouse / gamepad rebinding**: "Key Settings" saves independently to `data\controls.ini` with duplicate-bind detection; gamepad `+` / `−` mapping and "Simulate Touchpad".
+- **Mouse experience**: camera look and recentering fixed; F6 cycles camera speed, F7 switches camera algorithm, F8 releases / captures the mouse; minimum stick force and offset trim adjustable.
+- **Diagnostics & capture**: smoothed FPS / frame time in the top-right corner; F9 performance markers (`timeline.csv`); F10 visual-issue capture (before/after frames, draw records, `assets_N.csv` / `stream_N.csv`).
+- **Save isolation**: all modes share `data\user\savedata`; render caches are stored per resolution.
 
-游戏内图形设置菜单已被关闭（Insert / 手柄双摇杆不再唤出），避免与移植层配置冲突。
+The in-game graphics settings menu is disabled (Insert / gamepad thumbsticks no longer open it) to avoid conflicts with the port layer.
 
 ---
 
-## 使用 / Quick Start
+## Quick Start
 
-1. 把对应 zip 完整解压到**新的可写目录**（例如 `D:\DmC-H120-v0.3.1`），不要在压缩包里直接运行，也不要解压进游戏目录。
-2. 双击 `DmC-Launcher.exe`。
-3. 选择包含 `eboot.bin` 和 `DevilGame` 的完整游戏目录（或点「选 PKG」导入本体 PKG，补丁 / DLC 可一起多选；DLC 版也可在「版本与 DLC」中单独导入或追加）：
+1. Extract the matching zip into a **new writable folder** (e.g. `D:\DmC-H120-v0.3.1`). Do not run from inside the archive and do not extract into the game folder.
+2. Run `DmC-Launcher.exe`.
+3. Select the full game folder containing `eboot.bin` and `DevilGame` (or use "Select PKG" to import a base PKG, with patches / DLC multi-selected; the DLC edition can also add them from "Version & DLC"):
 
    ```
    <game dir>/
@@ -108,79 +106,92 @@ CUSA01022（欧版）或 CUSA01013（美版）PKG / 游戏目录才能运行。
    └── DevilGame/
    ```
 
-   只支持**已解密**的本地文件；首次导入 PKG 需要解包整个游戏，请预留至少与 PKG 相近的可用空间。
-4. 选择「游戏语言」（原版 / 简体中文）与「中文战斗 HUD」「原字形增强」，以及渲染尺寸、帧率上限、画面风格、FSR / 锐化、高帧率适配等；键位可在底部「键位设置」调整。
-5. 点「启动游戏」。简体中文需要**可写的 NTFS 游戏目录（支持硬链接）**；若卡加载，先关闭「中文战斗 HUD」复测，必要时切回「原版」。
-6. 环境建议：Windows 10/11 x64、支持 Vulkan 1.3 的显卡与较新驱动。无需另装 Python。
+   Only **decrypted** local files are supported. The first PKG import unpacks the whole game — leave free space comparable to the PKG.
+4. Choose Game Language (Original / Simplified Chinese), Chinese Battle HUD / Original Glyph Enhancement, render size, frame-rate cap, visual style, FSR / sharpening and high-FPS adaptation; adjust bindings under "Key Settings" if needed.
+5. Click "Launch Game". Simplified Chinese requires a **writable NTFS game folder (hard links supported)**; if loading hangs, disable "Chinese Battle HUD" and retest, then switch to "Original" if needed.
+6. Recommended: Windows 10/11 x64, a Vulkan 1.3-capable GPU with a recent driver. No separate Python installation needed.
 
-更完整的说明见 [RELEASE-v0.3.1.md](RELEASE-v0.3.1.md) 与发行包内 `README.txt`、`KBM.txt`。
-
----
-
-## 从源码构建 / Build from Source
-
-以 v0.2.9 源码（`DmC-H120-v0.2.9-source.zip`，或 [v0.2.9 发行包](https://github.com/Baishantao/DmC-H120/releases/tag/v0.2.9) 所附源码）为基线：
-
-1. 按顺序应用 `H120-S1.patch`、`H120-S1-T1.patch`、`H120-S1-T2.patch`、`H120-S1-T3.patch`、`T4-CHS10.patch`；
-2. 用 `H120-v0.3.1-source.zip` 中的 `src/runtime_pad.c` 替换端口同名文件；
-3. 按 `BUILD.md` 准备工具链（Windows x64 + MSYS2 MinGW64、CMake、Ninja、Python 3.11+），将对应变体 `H120-v0.3.1-source.zip` 中 `launcher/` 目录内容放到启动器源目录，使用 `build-v03.cmd` 构建；
-4. 保留本版 `data/texture-table.txt` 与输入配置（`data/controls.ini`、`data/keyboard.ini`、`data/mouse.ini`）。
+Full instructions: [RELEASE-v0.3.1.md](RELEASE-v0.3.1.md) and `README.txt` / `KBM.txt` inside the package.
 
 ---
 
-## 已知限制 / Known Limitations
+## Build from Source
 
-- 未验证全流程稳定达到所选帧率；长时间游玩掉帧原因仍在排查。
-- 首次编译与场景切换可能停顿；F10 采集时可能短暂卡顿。
-- 部分遮挡、阴影重叠、贴图仍可能出现异常（可尝试开关 S1 或切换回原版画面风格对比）。
-- 需要独立挂载容器的 DLC 数据未必能被端口加载。
-- 中文模式：17 个敌方资源包中的 33 条反击提示保留原文；字体或资源不匹配时会回退原版。
-- 不支持联网服务；仅 Windows x64 有打包支持。
+Start from the v0.2.9 source (`DmC-H120-v0.2.9-source.zip`, also attached to the [v0.2.9 release](https://github.com/Baishantao/DmC-H120/releases/tag/v0.2.9)):
 
----
-
-## 参与 / Contributing
-
-- **日常游玩问题、Bug 与兼容性反馈**：请优先到 **B 站视频评论区留言** → https://www.bilibili.com/video/BV1ugCDzDEA7/
-- GitHub Issue 适合源码、构建、补丁相关问题；请附：显卡型号与驱动版本、Windows 版本、所选变体 / 分辨率 / 帧率 / 画面风格、`data/logs/` 相关片段（上传前请自行检查是否含本机路径）。
-- 提交 PR 前请确保 `port/tests/` 通过，并保持上游 GPL-2.0 署名完整。
-- **不要**在 Issue/PR 里上传游戏文件、密钥、完整日志中的绝对路径或存档。
+1. Apply the five patches in order: `H120-S1.patch`, `H120-S1-T1.patch`, `H120-S1-T2.patch`, `H120-S1-T3.patch`, `T4-CHS10.patch`.
+2. Replace `src/runtime_pad.c` in the port tree with the copy from `H120-v0.3.1-source.zip`.
+3. Prepare the toolchain per `BUILD.md` (Windows x64 + MSYS2 MinGW64, CMake, Ninja, Python 3.11+); copy the `launcher/` contents from the variant's `H120-v0.3.1-source.zip` into the launcher source directory and build with `build-v03.cmd`.
+4. Keep this version's `data/texture-table.txt` and input configs (`data/controls.ini`, `data/keyboard.ini`, `data/mouse.ini`).
 
 ---
 
-## 署名 / Credits
+## Known Limitations
 
-本项目站在下列开源工作的肩膀上，全部保留其原始署名与许可证：
+- Full-playthrough stability at the selected frame rate is not verified; long-session frame drops are still under investigation.
+- First compile and scene transitions may stutter; F10 capture may stutter briefly.
+- Some occlusion, shadow-overlap and texture artifacts may still occur (try toggling the lighting options or switching back to the Original visual style).
+- DLC that requires separate container mounting may not load.
+- Chinese mode: 33 counter-attack prompts from 17 enemy resource packages stay in the original language; mismatched fonts or resources fall back to original.
+- Online services are unsupported; only Windows x64 has packaged builds.
 
-- [shadPS4](https://github.com/shadps4-emu/shadPS4) — PS4 模拟器核心（GPL-2.0）
-- [quinaaa/DmC-PC](https://github.com/quinaaa) — DmC PC 移植基础
-- **bbport** — Bloodborne PC 移植层，提供大量 Vulkan / 呈现 / 分辨率方案
-- **SacredFire** — 移植参考实现与补丁集
-- [SeregonWar/ShadPKG](https://github.com/seregonwar/ShadPKG) — PKG 解包（MIT）
-- **墨盒 Mo_MoHe 团队** — 简体中文原汉化（CHS 10 在此基础上适配集成）
-- [FSR-Vulkan](https://github.com/FireBurn/FSR-Vulkan) — 通用超分后端
-- [imgui](https://github.com/ocornut/imgui)、[magic_enum](https://github.com/Neargye/magic_enum)、
-  [miniz](https://github.com/richgel999/miniz)、[xbyak](https://github.com/herumi/xbyak)、
+---
+
+## Contributing
+
+- **Everyday gameplay issues, bugs and compatibility feedback**: please use the **Bilibili video comment section** → https://www.bilibili.com/video/BV1ugCDzDEA7/
+- GitHub Issues are suitable for source, build and patch topics; include GPU model and driver version, Windows version, variant / render size / frame rate / visual style, and relevant `data/logs/` excerpts (check for local paths before posting).
+- Before submitting a PR, make sure `port/tests/` passes and upstream GPL-2.0 attribution stays intact.
+- **Do not** upload game files, keys, full logs containing absolute paths, or saves in Issues / PRs.
+
+---
+
+## Credits
+
+This project builds on the following open-source work, with all original attribution and licenses preserved:
+
+- [shadPS4](https://github.com/shadps4-emu/shadPS4) — PS4 emulator core (GPL-2.0)
+- [quinaaa/DmC-PC](https://github.com/quinaaa) — DmC PC port foundation
+- **bbport** — Bloodborne PC port layer; many Vulkan / presentation / resolution solutions
+- **SacredFire** — port reference implementation and patch sets
+- [SeregonWar/ShadPKG](https://github.com/seregonwar/ShadPKG) — PKG extraction (MIT)
+- **Mo_MoHe (墨盒) team** — original Simplified Chinese fan translation (CHS 10 is integrated and adapted from it)
+- [FSR-Vulkan](https://github.com/FireBurn/FSR-Vulkan) — FSR backend
+- [imgui](https://github.com/ocornut/imgui), [magic_enum](https://github.com/Neargye/magic_enum),
+  [miniz](https://github.com/richgel999/miniz), [xbyak](https://github.com/herumi/xbyak),
   [LibAtrac9](https://github.com/Thealexbarney/LibAtrac9)
 
-完整清单与许可证文本见 [THIRD-PARTY.md](THIRD-PARTY.md) 与发行包内 `THIRD-PARTY.txt`。
+Full list and license texts: [THIRD-PARTY.md](THIRD-PARTY.md) and `THIRD-PARTY.txt` inside the package.
 
 ---
 
-## 历史版本 / Previous Releases
+## Version History
 
-- [v0.3.1 · CHS 10 · T4](https://github.com/Baishantao/DmC-H120/releases/tag/v0.3.1) — [RELEASE-v0.3.1.md](RELEASE-v0.3.1.md)
-- [v0.2.9 · 全屏尺寸版](https://github.com/Baishantao/DmC-H120/releases/tag/v0.2.9) — [RELEASE-v0.2.9.md](RELEASE-v0.2.9.md)
+### v0.3.1 · CHS 10 — 2026-12-19 ([release](https://github.com/Baishantao/DmC-H120/releases/tag/v0.3.1) · [notes](RELEASE-v0.3.1.md))
+Simplified Chinese (CHS 10, Mo_MoHe team) with Chinese Battle HUD and Original Glyph Enhancement; texture table expanded to 39,883 records with T1–T4 validation / restore and serialized package reads; S1 lighting & shadow fixes (precise occlusion queries, stencil clear timing); F10 frame-problem capture; "Version & DLC" manager (DLC edition); broader package / region handling; revised input defaults.
+
+### v0.2.9 · Full-Screen Sizing Build — 2026-12-17 ([release](https://github.com/Baishantao/DmC-H120/releases/tag/v0.2.9) · [notes](RELEASE-v0.2.9.md))
+- US PKG resource support (EU CUSA01022 / US CUSA01013) and improved patch handling: patches applied in ascending `APP_VER` order, no silent downgrade, DLC re-applied after a patch.
+- Mouse & keyboard fixes: camera look and recentering repaired; F6 camera speed, F7 camera algorithm, F8 mouse release / capture; minimum stick force and offset trim.
+- Combat: switch weapons while holding attack; use the gun special while charging (Gun Special ×+□, Devil L3+R3, Blink R2+L1).
+- Independent key saves to `data\controls.ini` (no longer overwritten), duplicate-bind detection, and external key rebinding (keyboard, mouse buttons / wheel, gamepad; 3 inputs per cell; gamepad `+` / `−` mapping).
+- Screen aspect ratios 16:9 / 16:10 / 21:9 for fullscreen and windowed modes; FSR (Off / Quality / Balanced / Performance) and Sharpening (Off / Weak / Standard / Strong).
+- High-FPS adaptation lifting the built-in 70 FPS cap (on by default at 120 FPS); plus everything from the 0.2.8/0.2.7 stable line (three visual styles, PKG import with base + patches + DLC, per-resolution caches, F9 performance markers, `data\advanced.ini`).
+
+### v0.2.2 · First Public Test Build — 2026-12-13 ([release](https://github.com/Baishantao/DmC-H120/releases/tag/v0.2.2))
+- PS4 DmC: Definitive Edition (CUSA01022) running on Windows at 1080p / 1440p / 4K with 60 or 120 FPS caps.
+- Three visual styles: Original (keeps the original post-processing blend), Balanced (halves softening-layer contribution; 2560×1440 auxiliary target at 4K), Clear (skips the blend, keeps anti-aliasing and bloom).
+- Dual-thread asynchronous pipeline compilation with per-resolution cache; smoothed frame rate / frame time overlay; F9 performance marker writing `timeline.csv` under `data/logs/`.
+- Launcher remembers the last configuration (first launch defaults to 2560×1440 / 120 FPS); save isolation and per-resolution render caches; in-game graphics menu disabled.
 
 ---
 
-## 免责声明 / Disclaimer
+## Disclaimer
 
-本项目为**非官方、非商业**的爱好者技术实验，与 Capcom、Ninja Theory、Sony Interactive
-Entertainment 无任何隶属或授权关系。DmC: Devil May Cry 及其全部素材版权归其各自权利人所有。
+This is an **unofficial, non-commercial** fan technical experiment, not affiliated with or endorsed by Capcom, Ninja Theory,
+or Sony Interactive Entertainment. DmC: Devil May Cry and all related assets are trademarks / copyrights of their respective owners.
 
-本项目以 GPL-2.0 发布的是**移植层与启动器源代码**，不授予任何游戏内容的任何权利。使用者需自行
-确保其所持游戏副本来源合法，并自行承担使用风险。
+The GPL-2.0 license covers the **port layer and launcher source code only** and grants no rights to any game content.
+Users are responsible for ensuring the legality of their own game copies and assume all risks of use.
 
-*DmC is a trademark of Capcom. This project is not affiliated with or endorsed by Capcom,
-Ninja Theory, or Sony Interactive Entertainment.*
+*DmC is a trademark of Capcom. This project is not affiliated with or endorsed by Capcom, Ninja Theory, or Sony Interactive Entertainment.*

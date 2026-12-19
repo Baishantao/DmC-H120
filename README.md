@@ -30,12 +30,12 @@ CUSA01022 (EU) or CUSA01013 (US) PKG / game folder to run it.
 | `DmC-H120-v0.3.1-CHS10-DLC-source.zip` / `...-Default-source.zip` | v0.3.1 source snapshot per variant (GPL-2.0; v0.2.9 source + patches) |
 | `RELEASE.md` / `SHA256SUMS.txt` | Release notes and SHA-256 checksums |
 
-Both zips are cleaned: default configs only — no personal saves, logs, shader caches, `data/out` or `data/imports`. The launcher UI is in **English**, and a fresh install defaults to **Game Language: Original** with **Chinese Battle HUD** and **Original Glyph Enhancement** unchecked.
+Both zips are cleaned: default configs only — no personal saves, logs, shader caches, `data/out` or `data/imports`. The launcher UI is in **English**, and a fresh install defaults to **Game Language: Original** with **Chinese Battle HUD** and **Original Glyph Enhancement** disabled, unchecked and never auto-ticked (they unlock only after switching to Simplified Chinese, and still start unchecked).
 
 ### What's New in v0.3.1 (since v0.2.9)
 
 - **English launcher UI**: all launcher pages, key-binding editor, dialogs and messages are in English (header `v0.3.1 CHS 10`).
-- **Simplified Chinese (CHS 10 · original translation by the Mo_MoHe team)**: new Game Language selector (`Original` / `Simplified Chinese`), with `Chinese Battle HUD` and `Original Glyph Enhancement`. **Defaults: Original selected, both Chinese options unchecked** — switch to Simplified Chinese and tick them if you want the Chinese adaptation. Vergil's moves are unified as "Angel Pull / Demon Drag", the mode is named "Must Style Mode"; original glyph shapes and sizes, environmental-kill and Bloody Palace additions are kept; 33 counter-attack prompts from 17 enemy resource packages stay in the original language. Chinese data is loaded via a temporary hard-linked directory: a writable NTFS game folder is required, and it is cleaned up on launcher exit.
+- **Simplified Chinese (CHS 10 · original translation by the Mo_MoHe team)**: new Game Language selector (`Original` / `Simplified Chinese`). With `Original` selected (the default) the `Chinese Battle HUD` and `Original Glyph Enhancement` checkboxes are disabled and off; switching to `Simplified Chinese` unlocks them but leaves both unchecked — they are never auto-ticked, so players who don't want the Chinese extras never get them enabled. Vergil's moves are unified as "Angel Pull / Demon Drag", the mode is named "Must Style Mode"; original glyph shapes and sizes, environmental-kill and Bloody Palace additions are kept; 33 counter-attack prompts from 17 enemy resource packages stay in the original language. Chinese data is loaded via a temporary hard-linked directory: a writable NTFS game folder is required, and it is cleaned up on launcher exit.
 - **Texture Reading & Validation**: `data/texture-table.txt` expanded to **39,883 records**; first-upload / reuse validation and restore from original `.tfc/.xxx`, isolated staging snapshots for BC re-uploads, switch-flare texture repair, serialized package-read cursors — reducing texture corruption / flicker / mixing.
 - **Lighting & Shadows**: precise occlusion queries for hidden / fully occluded objects and fixed stencil clear timing in the shadow-volume pass; enabled by default, can be disabled via `DMC_LIGHT_QUERY=0` / `DMC_SHADOW_CLEAR=0` in `data/advanced.ini`.
 - **Frame Problem Capture (F10)**: press and release F10 to record a visual issue (about 2 s between presses); the first 3 valid captures per run request before/after frames and draw records (when free space > 1 GiB), and the first 32 also write `assets_N.csv` / `stream_N.csv` (capture may stutter briefly). F9 still marks stutters; F5–F10 are reserved keys.
@@ -71,8 +71,8 @@ Please include: variant used (DLC / Default) and localization options, GPU model
 
 ## Features
 
-- **English launcher UI**: all pages, dialogs and status messages are translated; fresh install defaults to `Original` language with `Chinese Battle HUD` and `Original Glyph Enhancement` unchecked.
-- **Simplified Chinese (CHS 10)**: Original / Simplified Chinese language switch, Chinese Battle HUD, Original Glyph Enhancement (all optional, off by default); based on the Mo_MoHe team's original translation, loaded via temporary hard links.
+- **English launcher UI**: all pages, dialogs and status messages are translated; fresh install defaults to `Original`; `Chinese Battle HUD` and `Original Glyph Enhancement` are disabled and unchecked while `Original` is selected, unlock only after choosing `Simplified Chinese`, and are never auto-ticked.
+- **Simplified Chinese (CHS 10)**: Original / Simplified Chinese language switch; optional Chinese Battle HUD and Original Glyph Enhancement (off unless ticked); based on the Mo_MoHe team's original translation, loaded via temporary hard links.
 - **Resolution & frame rate**: 1920×1080 / 2560×1440 / 3840×2160 with 60 or 120 FPS caps; 16:9 / 16:10 / 21:9 aspect in both fullscreen and windowed modes.
 - **High-FPS adaptation**: lifts the game's built-in 70 FPS cap (heavy scenes such as Chapter 4 are no longer clamped near 67 FPS), reducing scene-change frame drops.
 - **Three visual styles**
@@ -109,7 +109,7 @@ The in-game graphics settings menu is disabled (Insert / gamepad thumbsticks no 
    ```
 
    Only **decrypted** local files are supported. The first PKG import unpacks the whole game — leave free space comparable to the PKG.
-4. Choose Game Language (Original / Simplified Chinese), Chinese Battle HUD / Original Glyph Enhancement, render size, frame-rate cap, visual style, FSR / sharpening and high-FPS adaptation; adjust bindings under "Key Settings" if needed.
+4. Choose Game Language (Original / Simplified Chinese; the Chinese Battle HUD / Original Glyph Enhancement boxes unlock only after choosing Simplified Chinese and remain unchecked until you tick them), render size, frame-rate cap, visual style, FSR / sharpening and high-FPS adaptation; adjust bindings under "Key Settings" if needed.
 5. Click "Launch Game". Simplified Chinese requires a **writable NTFS game folder (hard links supported)**; if loading hangs, disable "Chinese Battle HUD" and retest, then switch to "Original" if needed.
 6. Recommended: Windows 10/11 x64, a Vulkan 1.3-capable GPU with a recent driver. No separate Python installation needed.
 
@@ -170,7 +170,7 @@ Full list and license texts: [THIRD-PARTY.md](THIRD-PARTY.md) and `THIRD-PARTY.t
 ## Version History
 
 ### v0.3.1 · English Launcher — 2026-12-19 ([release](https://github.com/Baishantao/DmC-H120/releases/tag/v0.3.1) · [notes](RELEASE-v0.3.1.md))
-English launcher UI (defaults: Original language, Chinese Battle HUD / Original Glyph Enhancement unchecked); Simplified Chinese (CHS 10, Mo_MoHe team) as an option; texture table expanded to 39,883 records with T1–T4 validation / restore and serialized package reads; S1 lighting & shadow fixes (precise occlusion queries, stencil clear timing); F10 frame-problem capture; "Version & DLC" manager (DLC edition); broader package / region handling; revised input defaults.
+English launcher UI (defaults: Original language; Chinese Battle HUD / Original Glyph Enhancement disabled, unchecked and never auto-ticked); Simplified Chinese (CHS 10, Mo_MoHe team) as an option; texture table expanded to 39,883 records with T1–T4 validation / restore and serialized package reads; S1 lighting & shadow fixes (precise occlusion queries, stencil clear timing); F10 frame-problem capture; "Version & DLC" manager (DLC edition); broader package / region handling; revised input defaults.
 
 ### v0.2.9 · Full-Screen Sizing Build — 2026-12-17 ([release](https://github.com/Baishantao/DmC-H120/releases/tag/v0.2.9) · [notes](RELEASE-v0.2.9.md))
 - US PKG resource support (EU CUSA01022 / US CUSA01013) and improved patch handling: patches applied in ascending `APP_VER` order, no silent downgrade, DLC re-applied after a patch.

@@ -1,4 +1,4 @@
-# DmC H120 v0.3.1 · CHS 10 · Windows x64 — Release Notes
+# DmC H120 v0.3.1 · English Launcher · Windows x64 — Release Notes
 
 > Open source software (GNU GPL v2.0). The release packages contain the port layer, launcher, Simplified Chinese localization data (original fan translation by the Mo_MoHe team) and texture validation data. **No game files, keys or user saves are included.** You must supply your own legally owned, decrypted PS4 game files.
 

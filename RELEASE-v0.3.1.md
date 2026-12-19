@@ -12,7 +12,7 @@
 
 Two variants are provided. **Game content, Chinese localization, texture validation and lighting changes are identical**; the only difference is whether the launcher includes the "Version & DLC" manager page.
 
-**Launcher interface:** the launcher UI (main window, key settings, dialogs and messages) is in **English**. On a fresh install it starts with **Game Language = Original**, and **Chinese Battle HUD** / **Original Glyph Enhancement** are **unchecked** by default; switch to `Simplified Chinese` and tick them if you want the Chinese adaptation.
+**Launcher interface:** the launcher UI (main window, key settings, dialogs and messages) is in **English**. On a fresh install it starts with **Game Language = Original**, and the **Chinese Battle HUD** / **Original Glyph Enhancement** checkboxes are **disabled and unchecked** — they only become clickable after switching to `Simplified Chinese`, and even then remain unchecked until you tick them yourself (nothing is auto-ticked).
 
 | File | Description |
 | --- | --- |
@@ -31,8 +31,8 @@ Each zip extracts to its own root folder (`DmC-H120-v0.3.1-CHS10-DLC` / `...-Def
 ### 2.1 Simplified Chinese (CHS 10 · original fan translation by Mo_MoHe team)
 
 - **English launcher UI**: all launcher pages, key-binding editor, dialogs and status messages are in English; the header shows `v0.3.1 CHS 10`.
-- New **Game Language** selector in the launcher: `Original` / `Simplified Chinese`; with Chinese selected, **Chinese Battle HUD** and **Original Glyph Enhancement** become available. **Defaults: Original selected, both Chinese options unchecked**; enable them manually when you want the Chinese adaptation.
-- Original translation glyph shapes and sizes are preserved; **Original Glyph Enhancement** is an option (recommended at 2K / 4K, can be turned off at any resolution; off by default).
+- New **Game Language** selector in the launcher: `Original` / `Simplified Chinese`. While `Original` is selected, **Chinese Battle HUD** and **Original Glyph Enhancement** are greyed out and forced off; switching to `Simplified Chinese` only unlocks them — both stay unchecked and are never ticked automatically, so players who don't want the Chinese extras never get them.
+- Original translation glyph shapes and sizes are preserved; **Original Glyph Enhancement** is a purely optional extra (useful at 2K / 4K) and stays off unless the player ticks it.
 - Terminology unified: Vergil's moves are consistently **Angel Pull / Demon Drag**, and the mode is named **Must Style Mode**; previous environmental-kill and Bloody Palace translation additions are retained.
 - Counter-attack prompts from 17 enemy resource packages (33 entries) intentionally stay in the original language.
 - Chinese resources are loaded through a temporary directory using hard links: a **writable NTFS game folder** is required. Do not edit the temporary directory; the launcher cleans it up on exit.
@@ -108,7 +108,7 @@ Each zip extracts to its own root folder (`DmC-H120-v0.3.1-CHS10-DLC` / `...-Def
 1. Extract the matching zip into a **new writable folder** (e.g. `D:\DmC-H120-v0.3.1`) and open the extracted `DmC-H120-v0.3.1-CHS10-...` folder.
 2. Run `DmC-Launcher.exe`.
 3. Select the full game folder containing `eboot.bin` and `DevilGame` (or use "Select PKG" to import a base PKG, with patches / DLC multi-selected; the DLC edition can also import or add them from "Version & DLC").
-4. Choose Game Language (Original / Simplified Chinese), Chinese Battle HUD, Original Glyph Enhancement, render size, frame-rate cap, visual style, FSR / sharpening, high-FPS adaptation, etc., then click "Launch Game".
+4. Choose Game Language (Original / Simplified Chinese; the Chinese Battle HUD / Original Glyph Enhancement boxes unlock only after choosing Simplified Chinese and stay unchecked until you tick them), render size, frame-rate cap, visual style, FSR / sharpening, high-FPS adaptation, etc., then click "Launch Game".
 5. Full instructions are in `README.txt` and `KBM.txt` inside the package (these two files are the original build documents in Chinese; the launcher itself and its defaults follow these English release notes).
 
 Checksum example (PowerShell):

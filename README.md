@@ -1,4 +1,4 @@
-# DmC H120 — DmC: Devil May Cry Definitive Edition · High-FPS PC Port (Simplified Chinese)
+# DmC H120 — DmC: Devil May Cry Definitive Edition · High-FPS PC Port (English Launcher)
 
 [![License: GPL-2.0](https://img.shields.io/badge/License-GPL%202.0-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey.svg)](#)
@@ -18,7 +18,7 @@ CUSA01022 (EU) or CUSA01013 (US) PKG / game folder to run it.
 
 ---
 
-## Latest Release — v0.3.1 · CHS 10 (2026-12-19)
+## Latest Release — v0.3.1 · English Launcher (2026-12-19)
 
 **Download**: [GitHub Releases · v0.3.1](https://github.com/Baishantao/DmC-H120/releases/tag/v0.3.1)
 (full notes: [RELEASE-v0.3.1.md](RELEASE-v0.3.1.md))
@@ -169,7 +169,7 @@ Full list and license texts: [THIRD-PARTY.md](THIRD-PARTY.md) and `THIRD-PARTY.t
 
 ## Version History
 
-### v0.3.1 · CHS 10 — 2026-12-19 ([release](https://github.com/Baishantao/DmC-H120/releases/tag/v0.3.1) · [notes](RELEASE-v0.3.1.md))
+### v0.3.1 · English Launcher — 2026-12-19 ([release](https://github.com/Baishantao/DmC-H120/releases/tag/v0.3.1) · [notes](RELEASE-v0.3.1.md))
 English launcher UI (defaults: Original language, Chinese Battle HUD / Original Glyph Enhancement unchecked); Simplified Chinese (CHS 10, Mo_MoHe team) as an option; texture table expanded to 39,883 records with T1–T4 validation / restore and serialized package reads; S1 lighting & shadow fixes (precise occlusion queries, stencil clear timing); F10 frame-problem capture; "Version & DLC" manager (DLC edition); broader package / region handling; revised input defaults.
 
 ### v0.2.9 · Full-Screen Sizing Build — 2026-12-17 ([release](https://github.com/Baishantao/DmC-H120/releases/tag/v0.2.9) · [notes](RELEASE-v0.2.9.md))

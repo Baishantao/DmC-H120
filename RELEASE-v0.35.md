@@ -25,6 +25,17 @@
 - Language options in the launcher: **Original** and **Simplified Chinese**. In EN mode the two Chinese-only options are disabled and forced off; Chinese options only unlock when **Simplified Chinese** is selected.
 - Both packages require your own game files.
 
+### Optional compatibility attachment (development only)
+
+| File | Description |
+| --- | --- |
+| `sacredfire-menu-compat.exe` | **Development-only runtime for unrecognized guest ABIs** — not part of the EN / ZH release packages and not an official standalone updater. See `README-menu-compat.txt`. |
+| `README-menu-compat.txt` | Scope, usage and verification notes for the compatibility runtime. |
+
+- **What it does**: searches the guest executable segment for unique, strictly validated FName and `PreExit` signatures and all three original call targets; restores only independently verified native menu hooks and matching GFX exports. Unverified input / gameplay changes stay disabled and no blind offsets are used. If signatures differ or are non-unique, it fails closed (the debug overlay remains available via the configured shortcut, default **Insert**; use normal window close if exit cannot be verified).
+- **How to use**: only as a replacement for `bin/sacredfire.exe` inside an existing extracted 0.35 folder, after backing up the original executable. Leave `DMC_MENU_COMPAT_ONLY=1` unset for normal play — that variable intentionally forces the same menu-only path on known fixtures for comparison testing.
+- **Not verified**: US runtime, menu button click / exit action, guest `4EF5D1E4...`, Linux / Wine, and the complete release configuration. Guest FPS limiter and other version-specific gameplay functionality are not newly adapted. **Do not distribute this executable as an official standalone updater.**
+
 ---
 
 ## 2. What's New in v0.35 (since v0.34)
@@ -113,6 +124,8 @@ Archive SHA-256 values:
 1533bb3dbc192e20e3bd5a7dd0fc98beb99e0a0074a18f1a1129d4545c430baf  DmC-H120-0.35-EN.zip
 fa30891ab9c8f9f135fc283d7d38bb5a66d13fe451895a14ae95ee586dfc3835  DmC-H120-0.35-ZH.zip
 ae04569ecf9cfef4d0ba890e61538eeca46c6276ca8a687ef6211d027e4c4699  DmC-H120-0.35-source.zip
+dcb6a8a7a0fb28f0f3a31da3beaba41c241f41cad483c2757791902e1122706d  sacredfire-menu-compat.exe
+fddd3e5806fd87aaecd3e5731032931a3f84cb23a02e23b0d79a3bac30de0520  README-menu-compat.txt
 ```
 
 ---

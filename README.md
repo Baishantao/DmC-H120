@@ -34,6 +34,8 @@ CUSA01022 (EU) or CUSA01013 (US) PKG / game folder to run it.
 - Both editions contain the **same 0.35 runtime and launcher binaries**; they differ only in `data/edition.ini` (`en` / `zh`), `README.md` and the root folder name. Each keeps its own launcher language preferences.
 - Both zips are clean: port layer, launcher, licenses and default configs only — no saves, logs, shader caches, `data/out` or `data/imports`.
 
+- **Optional development attachment**: `sacredfire-menu-compat.exe` + `README-menu-compat.txt` — a menu-only compatibility runtime for unrecognized guest ABIs (strict FName / PreExit signature validation, fail-closed). Not part of the EN / ZH packages and not an official standalone updater; US runtime, menu button click / exit action, guest `4EF5D1E4...` and Linux / Wine are unverified. See the v0.35 release notes for details.
+
 ### What's New in v0.35 (since v0.34)
 
 - **Debug Menu in both editions**: available above **Quit** in either campaign's main menu, between **Move List** and **Options** on the in-mission pause screen (returning keeps the mission paused and the selected row), or with **Insert** during play without pausing. Q / E, L1 / R1 or click to switch tabs; arrow keys, D-pad or left stick to navigate; button icons come from the game's resources and switch between keyboard and gamepad automatically.

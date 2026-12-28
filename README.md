@@ -3,55 +3,52 @@
 [![License: GPL-2.0](https://img.shields.io/badge/License-GPL%202.0-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey.svg)](#)
 [![Status](https://img.shields.io/badge/status-experimental-orange.svg)](#)
-[![Latest Release](https://img.shields.io/badge/release-v0.33-blue.svg)](https://github.com/Baishantao/DmC-H120/releases/tag/v0.33)
+[![Latest Release](https://img.shields.io/badge/release-v0.35-blue.svg)](https://github.com/Baishantao/DmC-H120/releases/tag/v0.35)
 
 **This project is open source software released under the GNU General Public License v2.0. Full source is public — review, fork and patches are welcome.**
 
 Based on the Vulkan graphics stack of [shadPS4](https://github.com/shadps4-emu/shadPS4), this project turns the PS4 version of
 DmC: Definitive Edition (EU CUSA01022 / US CUSA01013) into a native Windows port running at 1080p / 1440p / 4K with
-60 or 120 FPS caps. v0.33 ships **English and Simplified Chinese editions** built from the same 0.33 runtime and launcher:
-the English edition uses the original English game resources and opens with English selected; the Simplified Chinese
-edition adds the fan translation by the **Mo_MoHe (墨盒) team** (optional, off by default in the English edition).
+60 / 120 / 144 / 165 / 240 FPS caps. v0.35 ships **English and Simplified Chinese editions** built from the same 0.35 runtime and launcher:
+the English edition uses the original English game resources and opens with **Original** selected; the Simplified Chinese
+edition adds the fan translation by the **Mo_MoHe (墨盒) team** (optional, off by default in the English edition), plus an
+in-game **Debug Menu** with display, mouse, modifier and character settings.
 
 **This project does not include game files, keys or user saves.** You must supply your own legally owned, decrypted
 CUSA01022 (EU) or CUSA01013 (US) PKG / game folder to run it.
 
 ---
 
-## Latest Release — v0.33 · English & Chinese Editions (2026-12-27)
+## Latest Release — v0.35 · English & Chinese Editions (2026-12-28)
 
-**Download**: [GitHub Releases · v0.33](https://github.com/Baishantao/DmC-H120/releases/tag/v0.33)
-(full notes: [RELEASE-v0.33.md](RELEASE-v0.33.md))
+**Download**: [GitHub Releases · v0.35](https://github.com/Baishantao/DmC-H120/releases/tag/v0.35)
+(full notes: [RELEASE-v0.35.md](RELEASE-v0.35.md))
 
 | Asset | Description |
 | --- | --- |
-| `DmC-H120-0.33-EN.zip` | **English edition**: English launcher UI; first start selects **English** with **Chinese HUD** and **Enhanced Chinese font** unchecked; original English game resources |
-| `DmC-H120-0.33-ZH.zip` | **Simplified Chinese edition**: Chinese launcher UI; first start selects **Chinese** with **Chinese HUD** on; Enhanced Chinese font follows resolution (on at 1440p / 4K, off at 1080p) |
-| `DmC-H120-0.33-source.zip` | 0.33 source snapshot (`launcher/`, `native/`, `port/`, licenses, 0.32 handoff / usage documents) |
+| `DmC-H120-0.35-EN.zip` | **English edition**: English launcher UI; first start selects **Original**, with **Chinese HUD** and **Enhanced Chinese font** unchecked; original English game resources |
+| `DmC-H120-0.35-ZH.zip` | **Simplified Chinese edition**: Chinese launcher UI; first start selects **Simplified Chinese** with **Chinese HUD** on; Enhanced Chinese font follows resolution (on at 1440p / 4K, off at 1080p) |
+| `DmC-H120-0.35-source.zip` | 0.35 source snapshot (`launcher/`, `native/`, `port/`, licenses and build / usage documents) |
 | `RELEASE.md` / `SHA256SUMS.txt` | Release notes and SHA-256 checksums |
 
-- Both editions contain the **same 0.33 runtime and launcher binaries**; they differ only in `data/edition.ini` (`en` / `zh`), `README.md` and the root folder name. Each keeps its own launcher language preferences.
+- Both editions contain the **same 0.35 runtime and launcher binaries**; they differ only in `data/edition.ini` (`en` / `zh`), `README.md` and the root folder name. Each keeps its own launcher language preferences.
 - Both zips are clean: port layer, launcher, licenses and default configs only — no saves, logs, shader caches, `data/out` or `data/imports`.
 
-### What's New in v0.33 (since v0.3.1)
+### What's New in v0.35 (since v0.34)
 
-- **English & Chinese editions from one 0.33 runtime**: English edition defaults to English with both Chinese extras disabled and unchecked; Chinese edition defaults to Simplified Chinese with Chinese HUD on. Chinese options only unlock when `Chinese` is selected.
-- **US subtitle-table fix & localization**: US packages store `Audio.int` under `DevilGame` (EU uses `Engine`); 0.33 matches both subtitle-table paths — 5,501 localized entries recognized on the US layout (incl. 2,473 subtitle lines) instead of 3,028 non-subtitle strings. Standard / 1440p / 4K fonts validated; `compatibility.txt` logs the actual language table and subtitle count.
-- **Quit in both campaigns**: the game's original Quit option and confirm page are enabled on Dante's and Vergil's main menus, verified on both EU and US boot images.
-- **Native Controls page**: keyboard / mouse / gamepad rebinding moved into the game's own `Options → Controls`; clearing bindings, native restore-defaults, round minus / plus icons for SHARE and OPTIONS, plus fixes for special-melee default combos and Vergil's second-key directional up-dodge.
-- **Skip logos & cutscenes**: Backspace skips the remaining publisher / engine logos before the title screen; Backspace and gamepad OPTIONS request skips through the game's native cutscene logic (pending requests retry after loading; street dialogues supported).
-- **Frame generation / FSR 3.1.6 Vulkan**: per-frame reclamation of shader descriptors and constant buffers fixes the 4X VRAM-pressure exit; F5 cycles Off / 2X / 4X (off by default, pauses during Bink cutscenes, falls back safely on VRAM shortage or missed frame times).
-- **Mouse settings page restored**: the lower-left **Keyboard / Mouse** button opens mouse sensitivity, Y-axis invert, camera mode and speed settings, applied on next launch. Rebindings stay in the in-game native Controls page.
-- **Input fixes**: wheel first-notch / rapid same-direction scrolling / held movement after rebinding; hotkeys F5 frame generation, F6 / F7 camera axis sensitivity, F8 mouse capture.
-- **Importer**: patch vs. DLC classification from the package `CATEGORY`, patch-first-then-base import supported, hexadecimal Windows status on extraction failures, stale temp files not registered.
+- **Debug Menu in both editions**: available above **Quit** in either campaign's main menu, between **Move List** and **Options** on the in-mission pause screen (returning keeps the mission paused and the selected row), or with **Insert** during play without pausing. Q / E, L1 / R1 or click to switch tabs; arrow keys, D-pad or left stick to navigate; button icons come from the game's resources and switch between keyboard and gamepad automatically.
+- **Display & mouse settings**: render / window resolution, windowed / exclusive fullscreen / borderless fullscreen, frame-rate cap (**60 / 120 / 144 / 165 / 240 FPS**), frame generation, 60 Hz fullscreen sync, FSR and sharpening; both camera modes, sensitivity and stick parameters. The visual preset applies on the next launch; fullscreen 60 Hz sync disables frame generation to avoid halving the real frame rate.
+- **Modifiers & practice switches**: game filter, one-hit kills, enemy invincibility, HUD visibility, camera shake, Turbo speed (1.0–2.0, shared with native mission select), limit enemy attacks, infinite Devil Trigger gauge, Bloody Palace timer pause and standalone time stop. Default gameplay hotkeys stay unbound; debug hotkeys are editable in the menu (Delete clears, Esc cancels). Character pages cover Dante's Calibur contact position, gun specials and ground knife freeze duration, and Vergil's alternative ground-trick route.
+- **High refresh rate & frame generation**: fixed repeated swap-chain recreation on sync changes; frame generation Off / 2× with automatic fallback under GPU or render-time pressure (previous 4× configs migrate to 2×).
+- **Cutscene skip fix (from v0.34)**: skip requests target the local player, a single press during a fade-in is held up to 3 seconds for the current eligible scene, and queued native skips are serviced once without resetting the game's own timer. Backspace and gamepad OPTIONS / Start / + all work.
 
 ### Important Notes
 
 - **You must supply your own game files.** The launcher accepts an existing game folder, `eboot.bin`, or a compatible PS4 PKG.
-- **EN edition** requires game files with the original English language table; if the English table was rewritten to Chinese, use original English files for English mode.
+- **EN edition** opens in **Original**. If the game files have a baked-in Chinese language table, the launcher restores matching original language files from a local backup when present, or explains which language the game can start with otherwise.
 - **Subtitles** are toggled in-game under `Options → Subtitles` (also for the Chinese edition). Chinese mode may still show a few original English boot prompts / embedded strings (e.g. the autosave notice).
-- **Rebinding** happens under `Options → Controls` in-game; **mouse parameters** are in the launcher's lower-left Keyboard / Mouse page. F5 = frame generation, F6 / F7 = camera axes, F8 = mouse capture, Backspace = skip logos / cutscenes.
-- **Saves**: previous saves are under the old version's `data/user/savedata`; copy it with the game closed to carry progress over.
+- **Rebinding** happens under `Options → Controls` in-game; **mouse parameters** are in the launcher's lower-left Keyboard / Mouse page and in the debug menu. F5 = frame generation (Off / 2×), F6 / F7 = camera axes, F8 = mouse capture, Backspace = skip logos / cutscenes. Debug shortcuts are keyboard-only; gamepad bindings remain in the native Controls page.
+- **Saves**: previous saves are under the old version's `data/user/savedata`; copy it with the game closed to carry progress over. Back up your saves before upgrading.
 - Local quirk: one of two same-name local US CUSA01013 PKGs exits in the importer with `0xC0000005`; use the copy that imports successfully, or select an existing full game folder.
 - Do not upload saves, logs, `data/out`, `data/imports` or caches in repacked folders; check logs for local paths before sharing.
 
@@ -79,16 +76,17 @@ Please include: edition (EN / ZH), game region (CUSA01022 / CUSA01013) and versi
 
 ## Features
 
-- **Two editions, one runtime (v0.33)**: English edition (English UI, defaults to English, Chinese extras off) and Simplified Chinese edition (Chinese UI, defaults to Simplified Chinese with Chinese HUD); language options `Original` / `English` / `Chinese`.
+- **Two editions, one runtime (v0.35)**: English edition (English UI, defaults to Original, Chinese extras off) and Simplified Chinese edition (Chinese UI, defaults to Simplified Chinese with Chinese HUD); language options `Original` / `Simplified Chinese`.
 - **Simplified Chinese (optional)**: based on the Mo_MoHe team's original translation; Chinese HUD and Enhanced Chinese font (on at 1440p / 4K by default in the ZH edition, toggleable); US and EU subtitle-table layouts both supported.
-- **Resolution & frame rate**: 1920×1080 / 2560×1440 / 3840×2160 with 60 or 120 FPS caps; 16:9 / 16:10 / 21:9 aspect in both fullscreen and windowed modes.
+- **Resolution & frame rate**: 1920×1080 / 2560×1440 / 3840×2160 with 60 / 120 / 144 / 165 / 240 FPS caps; 16:9 / 16:10 / 21:9 aspect in both fullscreen and windowed modes.
 - **High-FPS adaptation**: lifts the game's built-in 70 FPS cap (heavy scenes such as Chapter 4), reducing scene-change frame drops.
-- **Frame generation (F5)**: FSR 3.1.6 Vulkan bridge with Off / 2X / 4X modes (off by default), per-frame resource reclamation, pause during Bink cutscenes and safe fallback on VRAM pressure or missed frame times.
+- **Frame generation (F5)**: FSR 3.1.6 Vulkan bridge with Off / 2× modes (off by default), fullscreen 60 Hz sync mutual exclusion, per-frame resource reclamation, pause during Bink cutscenes and safe fallback on VRAM pressure or missed frame times.
 - **Three visual styles**: `Original` (default), `Balanced` (halves softening-layer contribution; 2560×1440 auxiliary target at 4K), `Clear` (skips that blend, keeps anti-aliasing and bloom).
 - **FSR & sharpening**: FSR Off / Quality / Balanced / Performance; Sharpening Off / Weak / Standard / Strong (0 / 0.15 / 0.30 / 0.60).
 - **Native Controls rebinding**: `Options → Controls` in-game handles keyboard, mouse-button and gamepad bindings, clearing bindings, restore defaults, round SHARE / OPTIONS icons; fixes for special-melee combos and Vergil's second-key up-dodge.
 - **Quit option**: available in both Dante's and Vergil's main menus (EU and US boot images).
-- **Skip**: Backspace skips logos before the title screen and requests cutscene skips; gamepad OPTIONS also requests skips.
+- **Debug Menu**: main-menu (above Quit), pause-screen (between Move List and Options) and Insert entries; display, mouse, modifier / practice switches, debug hotkey editor and character-specific settings; keyboard and gamepad icon hot-swapping.
+- **Skip**: Backspace skips logos before the title screen and requests cutscene skips; gamepad OPTIONS / Start / + also requests skips; a press during fade-in is held up to 3 seconds for the current eligible scene.
 - **Mouse settings**: launcher lower-left Keyboard / Mouse page (sensitivity, Y-axis invert, camera mode, camera speed); F6 / F7 adjust camera axis sensitivity, F8 toggles mouse capture.
 - **Texture reading & validation**: 39,883-record validation table, T1–T4 texture validation / restore and serialized package reads (from the 0.3.1 line).
 - **Lighting & shadows (S1)**: precise occlusion queries and shadow stencil-clear fixes, toggleable in `data/advanced.ini`.
@@ -99,7 +97,7 @@ Please include: edition (EN / ZH), game region (CUSA01022 / CUSA01013) and versi
 
 ## Quick Start
 
-1. Extract **one** archive (`DmC-H120-0.33-EN.zip` or `DmC-H120-0.33-ZH.zip`) into a new writable folder, e.g. `D:\DmC-H120-0.33`. Do not run from inside the archive and do not extract into the game folder.
+1. Extract **one** archive (`DmC-H120-0.35-EN.zip` or `DmC-H120-0.35-ZH.zip`) into a new writable folder, e.g. `D:\DmC-H120-0.35`. Do not run from inside the archive and do not extract into the game folder.
 2. Run `DmC-Launcher.exe`.
 3. Select your game folder containing `eboot.bin` and `DevilGame`, `eboot.bin` itself, or a compatible PS4 PKG:
 
@@ -113,23 +111,24 @@ Please include: edition (EN / ZH), game region (CUSA01022 / CUSA01013) and versi
    ```
 
    Only **decrypted** local files are supported. The first PKG import unpacks the whole game — leave free space comparable to the PKG.
-4. Pick a language (`Original` / `English` / `Chinese`), adjust resolution / frame rate / visual style / FSR / sharpening / high-FPS adaptation as needed, and use the lower-left **Keyboard / Mouse** button for mouse settings.
+4. Pick a language (`Original` / `Simplified Chinese`), adjust resolution / frame rate / visual style / FSR / sharpening / high-FPS adaptation as needed, and use the lower-left **Keyboard / Mouse** button for mouse settings.
 5. Click **Play** / **启动游戏**. Change key and gamepad bindings in-game under **Options → Controls**; toggle subtitles under **Options → Subtitles**.
 6. Recommended: Windows 10/11 x64, a Vulkan 1.3-capable GPU with a recent driver.
 
-Full notes: [RELEASE-v0.33.md](RELEASE-v0.33.md), plus `README.md` inside each package.
+Full notes: [RELEASE-v0.35.md](RELEASE-v0.35.md), plus `README.md` inside each package.
 
 ---
 
 ## Build from Source
 
-The `DmC-H120-0.33-source.zip` snapshot contains `port/` (builds `sacredfire.exe`), `launcher/` (builds the Windows launcher with `launcher/build-v03.cmd`), `native/` and the 0.32 handoff / usage documents. A complete launcher package bundles the runtime dependencies and licenses and still requires your own game files. See the handoff document inside the source archive for the detailed change list.
+The `DmC-H120-0.35-source.zip` snapshot contains `port/` (builds `sacredfire.exe`), `launcher/` (builds the Windows launcher with `launcher/build-v03.cmd`), `native/` and the build / usage documents. A complete launcher package bundles the runtime dependencies and licenses and still requires your own game files. See the handoff document inside the source archive for the detailed change list.
 
 ---
 
 ## Known Limitations
 
-- Full-playthrough stability at the selected frame rate is not guaranteed; long-session frame drops are still under investigation.
+- Full-playthrough stability at the selected frame rate is not guaranteed; long-session frame drops and occasional hangs are still under investigation.
+- Vergil's campaign, Bloody Palace and physical gamepads have not been verified in-game for the 0.35 debug menu; long-cutscene audio/video sync has not been checked frame by frame.
 - First compile and scene transitions may stutter; F10 capture may stutter briefly.
 - Some occlusion, shadow-overlap and texture artifacts may still occur (try toggling the lighting options or switching back to the Original visual style).
 - The Chinese edition may still show a few original English boot prompts / embedded strings (e.g. the autosave notice).
@@ -167,6 +166,12 @@ Full list and license texts: [THIRD-PARTY.md](THIRD-PARTY.md) and `THIRD-PARTY.t
 ---
 
 ## Version History
+
+### v0.35 · English & Chinese Editions — 2026-12-28 ([release](https://github.com/Baishantao/DmC-H120/releases/tag/v0.35) · [notes](RELEASE-v0.35.md))
+English & Chinese editions with an in-game Debug Menu (main menu, pause screen and Insert entries) covering display / mouse settings, modifier and practice switches, debug hotkeys and character-specific options; pause-screen entry preserves the paused state and selected row; high refresh rate caps up to 240 FPS, swap-chain recreation fix and frame generation Off / 2× with 60 Hz sync mutual exclusion; v0.34 cutscene skip fix retained.
+
+### v0.34 · English & Chinese Editions — 2026-12-27 ([release](https://github.com/Baishantao/DmC-H120/releases/tag/v0.34))
+Fixed the cutscene / animation skip anomaly: skip requests target the local player, a single fade-in press is held up to 3 seconds for the current eligible scene, and queued native skips are serviced once without resetting the game's timer.
 
 ### v0.33 · English & Chinese Editions — 2026-12-27 ([release](https://github.com/Baishantao/DmC-H120/releases/tag/v0.33) · [notes](RELEASE-v0.33.md))
 English edition + Simplified Chinese edition from one 0.33 runtime/launcher, separate launcher language preferences; US subtitle-table path fix (5,501 localized entries incl. 2,473 subtitles on the US layout); Quit option in both campaigns (EU/US); native Controls page rebinding with round SHARE/OPTIONS icons; Backspace logo / cutscene skip and gamepad OPTIONS skip; FSR 3.1.6 frame generation (F5: Off / 2X / 4X) with per-frame resource reclamation; mouse settings page restored; wheel / movement input fixes; importer patch/DLC classification improvements.
